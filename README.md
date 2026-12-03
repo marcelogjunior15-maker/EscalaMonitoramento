@@ -11,19 +11,19 @@ Site da escala semanal. Os colaboradores abrem o link e veem a escala sem login,
 
 ## O que o site faz
 
-- **Semanas com datas reais**, de domingo a sábado, começando em **06/12/2026**. O site abre sempre na semana de hoje, e o dia de hoje fica marcado.
-- **Ver escala de:** cada colaborador escolhe o próprio nome e vê a lista dos seus dias. A escolha fica guardada no celular.
-- **Gestor:** toca num dia para trocar o turno (Manhã, Tarde, Noite, Folga) e o horário de entrada e saída. Recebe avisos de 6 ou 7 dias trabalhados, descanso menor que 11h e horário sem ninguém.
-- **Semana nova:** se a semana ainda não tem escala, o gestor monta com um toque, copiando a semana anterior ou usando a escala padrão.
-- **Domingo:** plantão de 12h (Dia 06:00-18:00 e Noite 18:00-06:00).
-- **Equipe:** só o gestor adiciona, renomeia, reordena ou tira colaboradores da escala.
-- **Histórico:** quem trabalhou em qualquer dia e todos os dias de uma pessoa num mês, com o total de horas. O gestor também vê as últimas alterações: quem mudou, o quê e quando.
-- **Ao vivo:** quem está com o site aberto vê as mudanças do gestor sem recarregar a página.
+- **Rolagem de dias:** hoje é sempre a primeira coluna, e dá para arrastar para o lado até 30 dias à frente. Os dias que já passaram ficam na aba Histórico.
+- **Semana de segunda a domingo:** a contagem do 5x2 vale nesse intervalo. Uma linha mais escura separa as semanas.
+- **Almoço:** os turnos de segunda a sábado têm 9h24 com 1h de almoço (8h24 trabalhadas). Cada colaborador tem um almoço padrão, e o gestor pode mudar o almoço de um dia ou marcar "Definir esse horário de almoço para esse colaborador". O domingo (plantão de 12h) não tem almoço.
+- **Ver escala de:** cada colaborador escolhe o próprio nome e vê a lista dos seus próximos dias. A escolha fica guardada no celular.
+- **Gestor:** toca num dia para trocar o turno, o horário e o almoço. Recebe avisos de 6 ou 7 dias na semana, descanso menor que 11h, horário sem ninguém e almoço que deixa menos de 2 pessoas trabalhando.
+- **Preencher próximos dias:** completa só os dias em branco, repetindo a semana anterior ou usando a escala padrão.
+- **Equipe:** só o gestor adiciona, renomeia, reordena, define o almoço padrão ou tira colaboradores da escala.
+- **Histórico:** quem trabalhou em qualquer dia e todos os dias de uma pessoa num mês, com as horas trabalhadas. O gestor também vê as últimas alterações.
 
 ## Configurar o Supabase (uma vez)
 
 1. Use um projeto do Supabase (pode ser um novo, região South America – São Paulo).
-2. **SQL Editor → New query**: cole o `supabase-setup.sql` e clique em **Run**.
+2. **SQL Editor → New query**: cole o `supabase-setup.sql` e clique em **Run**. (Instalação nova já inclui o almoço; o `supabase-atualizacao-almoco.sql` é só para quem instalou a versão anterior.)
 3. **Authentication → Users → Add user → Create new user**: crie o e-mail e a senha do gestor com **Auto Confirm User** marcado.
 4. **SQL Editor**: rode a linha abaixo, trocando pelo e-mail do gestor:
    ```sql
@@ -48,3 +48,10 @@ Depois de entrar, o gestor vê a aba **Equipe**, onde pode:
 - **Tirar da escala** (pede confirmação). A pessoa some da grade, mas o histórico dela continua guardado, e dá para **voltar à escala** depois.
 
 Os colaboradores não veem essa aba e o banco recusa qualquer alteração que não venha do gestor.
+
+## Atualizar uma versão que já está no ar
+
+1. **Supabase (só quando vier um arquivo `supabase-atualizacao-*.sql`):** SQL Editor → New query → cole o arquivo → Run. Faça isso **antes** de subir o site novo.
+2. **Copie a URL e a chave** do `index.html` que já está no GitHub (as duas linhas de `CLOUD_CONFIG`) para o `index.html` novo.
+3. **GitHub:** no repositório, **Add file → Upload files** → arraste os arquivos novos → **Commit changes**. Os arquivos com o mesmo nome são substituídos.
+4. Espere 1 ou 2 minutos e recarregue o site. No celular, se ainda aparecer a versão antiga, feche a aba e abra de novo.

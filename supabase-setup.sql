@@ -13,13 +13,16 @@ create table if not exists public.escala_funcionarios (
   id     serial  primary key,
   nome   text    not null unique,
   ordem  int     not null default 0,
-  ativo  boolean not null default true
+  ativo  boolean not null default true,
+  almoco time                              -- almoço padrão (1h a partir deste horário)
 );
 
-insert into public.escala_funcionarios (nome, ordem) values
-  ('Marcelo', 1), ('Jennifer', 2), ('Marcos', 3),
-  ('Rayssa', 4), ('Jefferson', 5), ('Monique', 6),
-  ('Maria', 7), ('Gabriela', 8), ('Jonathan', 9)
+alter table public.escala_funcionarios add column if not exists almoco time;
+
+insert into public.escala_funcionarios (nome, ordem, almoco) values
+  ('Marcelo', 1, '12:00'), ('Jennifer', 2, '11:00'), ('Marcos', 3, '12:00'),
+  ('Rayssa', 4, '12:00'), ('Gabriela', 5, '11:00'), ('Monique', 6, '13:00'),
+  ('Maria', 7, '16:00'), ('Jonathan', 8, '17:00'), ('Jefferson', 9, '02:00')
 on conflict (nome) do nothing;
 
 -- Plantões: uma linha por funcionário por dia -----------------
@@ -30,10 +33,13 @@ create table if not exists public.escala_plantoes (
   turno          text        not null check (turno in ('M', 'T', 'N', 'F')),
   entrada        time,
   saida          time,
+  almoco         time,                     -- almoço deste dia (vazio = almoço padrão)
   alterado_em    timestamptz not null default now(),
   primary key (funcionario_id, dia),
   check ((turno = 'F') or (entrada is not null and saida is not null))
 );
+
+alter table public.escala_plantoes add column if not exists almoco time;
 
 create index if not exists escala_plantoes_dia on public.escala_plantoes (dia);
 
@@ -74,10 +80,14 @@ declare
   txt_depois text;
 begin
   if tg_op <> 'INSERT' then
-    txt_antes := old.turno || coalesce(' ' || to_char(old.entrada, 'HH24:MI') || '-' || to_char(old.saida, 'HH24:MI'), '');
+    txt_antes := old.turno
+      || coalesce(' ' || to_char(old.entrada, 'HH24:MI') || '-' || to_char(old.saida, 'HH24:MI'), '')
+      || coalesce(' almoço ' || to_char(old.almoco, 'HH24:MI'), '');
   end if;
   if tg_op <> 'DELETE' then
-    txt_depois := new.turno || coalesce(' ' || to_char(new.entrada, 'HH24:MI') || '-' || to_char(new.saida, 'HH24:MI'), '');
+    txt_depois := new.turno
+      || coalesce(' ' || to_char(new.entrada, 'HH24:MI') || '-' || to_char(new.saida, 'HH24:MI'), '')
+      || coalesce(' almoço ' || to_char(new.almoco, 'HH24:MI'), '');
   end if;
   if txt_antes is distinct from txt_depois then
     insert into public.escala_alteracoes (feito_por, funcionario_id, dia, antes, depois)
