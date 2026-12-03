@@ -174,13 +174,13 @@ input[type=text]{font:500 16px Inter,sans-serif;min-height:44px;padding:0 10px;b
           <b id="wlab"></b>
           <button class="btn" id="next" aria-label="Próxima semana">›</button>
         </div>
-        <button class="btn sm" id="hoje">Hoje</button>
+        <button class="btn sm" id="hoje">Semana atual</button>
         <label class="sel">Ver escala de <select id="ver"></select></label>
       </div>
       <div class="fillbar" id="fill" hidden><span id="fillt"></span><button class="btn pri sm" id="fillb">Preencher próximos dias</button></div>
       <ul class="mine" id="mine" hidden></ul>
       <div class="empty" id="empty" hidden></div>
-      <p class="scrollhint" id="sch">Hoje é sempre o primeiro dia. Use as setas para ver as próximas semanas, até 30 dias à frente.</p>
+      <p class="scrollhint" id="sch">Cada tela mostra uma semana, de segunda a domingo. Use as setas para ver as próximas semanas, até 30 dias à frente.</p>
       <div class="wrap" id="gw"><table class="grid" aria-label="Escala dos próximos 30 dias">
         <thead><tr id="hd"></tr></thead>
         <tbody id="bd"></tbody>
@@ -288,7 +288,8 @@ const CLOUD_CONFIG = {
   url: 'https://tibnetgxjsczqftzozkt.supabase.co',
   key: 'sb_publishable_fQkCJE_KLufoMJR-nAMAow_KkxrfIrk'
 };
-const AHEAD = 30;   // quantos dias à frente a escala mostra, além de hoje
+const AHEAD = 30;   // a escala vai até a semana que contém hoje + 30 dias
+const FIRST = '2026-12-07';   // primeira semana da escala (segunda-feira)
 
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -322,10 +323,12 @@ let sb=null,emps=[],all=[],cells=new Map(),isMgr=false,user=null,undoS=[],cur=nu
 try{ver=localStorage.getItem('escala.ver')||''}catch(e){}
 const key=(id,d)=>id+'|'+(typeof d==='string'?d:iso(d));
 const C=(id,d)=>cells.get(key(id,d))||null;
-const days=()=>Array.from({length:AHEAD+1},(_,k)=>add(T0,k));
+// semanas de segunda a domingo: da semana atual (nunca antes de FIRST) até a semana que contém hoje + 30 dias
+const base=()=>{const m=monday(T0),f=pd(FIRST);return m<f?f:m};
+const days=()=>{const out=[],b=add(monday(add(T0,AHEAD)),6);for(let d=base();d<=b;d=add(d,1))out.push(d);return out};
 let off=0;   // início da semana mostrada, em dias a partir de hoje (0, 7, 14, 21, 28)
 const vis=()=>days().slice(off,off+7);
-const END=()=>add(T0,AHEAD);
+const END=()=>{const D=days();return D[D.length-1]};
 const weekOf=d=>{const m=monday(d);return Array.from({length:7},(_,k)=>add(m,k))};
 const isW=c=>c&&c.s!=='F';
 const empById=id=>all.find(x=>x.id===id);
@@ -335,7 +338,7 @@ const worked=(id,d,c)=>isW(c)?dur(c)-(isSun(d)?0:LUNCH):0;
 // posição do almoço dentro do plantão (minutos depois da entrada) ou null se estiver fora
 const lunchRel=(c,L)=>{if(!L)return null;const r=(tmin(L)-tmin(c.a)+1440)%1440;return r+LUNCH<=dur(c)?r:null};
 const cov=(d,s)=>emps.reduce((a,e)=>a+(C(e.id,d)?.s===s?1:0),0);
-const mainShift=e=>{const c={M:0,T:0,N:0};for(let k=-14;k<=AHEAD;k++){const d=add(T0,k),x=C(e.id,d);if(isW(x)&&!isSun(d))c[x.s]++}
+const mainShift=e=>{const c={M:0,T:0,N:0};for(let k=-14;k<=AHEAD+7;k++){const d=add(base(),k),x=C(e.id,d);if(isW(x)&&!isSun(d))c[x.s]++}
   const best=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];return c[best]?best:planOf(e.nome)[0]};
 const fromDb=r=>r.turno==='F'?{s:'F'}:{s:r.turno,a:String(r.entrada).slice(0,5),b:String(r.saida).slice(0,5),l:r.almoco?String(r.almoco).slice(0,5):null};
 const toDb=(id,date,c)=>({funcionario_id:id,dia:date,turno:c.s,entrada:isW(c)?c.a:null,saida:isW(c)?c.b:null,almoco:isW(c)&&c.l?c.l:null});
@@ -363,7 +366,7 @@ async function loadDays(silent){
   T0=today();
   if(!silent){loading=true;render()}
   try{
-    const a=add(T0,-14),b=add(END(),7),rows=await loadRange(a,b);
+    const a=add(base(),-14),b=add(END(),7),rows=await loadRange(a,b);
     for(let d=a;d<=b;d=add(d,1))all.forEach(e=>cells.delete(key(e.id,d)));
     rows.forEach(r=>cells.set(key(r.funcionario_id,r.dia),fromDb(r)));
   }catch(e){toast('Não foi possível carregar a escala: '+(e.message||e),false)}
@@ -390,15 +393,15 @@ function undo(){const b=undoS.pop();if(!b)return;commit(b,'Alteração desfeita.
 /* ---------- avisos ---------- */
 function timeline(){ // por minuto, de hoje 00:00 até o fim do último dia: escalados e trabalhando (fora do almoço)
   const D=days(),W=D.length*1440,sched=new Uint8Array(W),work=new Uint8Array(W),lunchers=new Map();let prevHas=false;
-  emps.forEach(e=>{for(let k=-1;k<D.length;k++){const d=add(T0,k),c=C(e.id,d);if(k===-1&&c)prevHas=true;if(!isW(c))continue;
+  emps.forEach(e=>{for(let k=-1;k<D.length;k++){const d=add(D[0],k),c=C(e.id,d);if(k===-1&&c)prevHas=true;if(!isW(c))continue;
     const s0=k*1440+tmin(c.a),L=dur(c),rel=lunchRel(c,lunchOf(e.id,d,c));
     for(let m=0;m<L;m++){const x=s0+m;if(x<0||x>=W)continue;sched[x]++;if(rel!==null&&m>=rel&&m<rel+LUNCH){if(!lunchers.has(x))lunchers.set(x,[]);lunchers.get(x).push(e.nome)}else work[x]++}}});
   return {W,sched,work,lunchers,prevHas};
 }
 function segs(W,test,from=0,tag=()=>''){const g=[];let s=-1,t='';for(let m=from;m<=W;m++){const z=m<W&&test(m),k=z?tag(m):'';if(s>=0&&(!z||k!==t)){g.push([s,m]);s=-1}if(z&&s<0){s=m;t=k}}return g}
-const at=m=>{const d=add(T0,Math.floor(m/1440));return `${WD[d.getDay()]} ${dm(d)} ${hh(m)}`};
+const at=m=>{const d=add(base(),Math.floor(m/1440));return `${WD[d.getDay()]} ${dm(d)} ${hh(m)}`};
 function rests(){
-  const w=[];emps.forEach((e,i)=>{for(let k=-1;k<AHEAD;k++){const d=add(T0,k),c=C(e.id,d),x=C(e.id,add(d,1));if(!isW(c)||!isW(x))continue;
+  const w=[];emps.forEach((e,i)=>{const D=days();for(let k=-1;k<D.length-1;k++){const d=add(D[0],k),c=C(e.id,d),x=C(e.id,add(d,1));if(!isW(c)||!isW(x))continue;
     const gap=(1440+tmin(x.a))-(tmin(c.a)+dur(c));if(gap<660)w.push({i,d:add(d,1),gap})}});return w}
 function weekAlerts(){ // 6 ou 7 dias de trabalho na semana (segunda a domingo)
   const out=[],seen=new Set();days().forEach(d=>{const m=iso(monday(d));if(seen.has(m))return;seen.add(m);const wk=weekOf(d);
@@ -410,16 +413,17 @@ function cellHtml(e,i,d,c,cls,tag){
   return `<${tag} class="cell c${c?c.s:'X'}${cls}" data-i="${i}" data-d="${iso(d)}" aria-label="${esc(e.nome)}, ${WDL[d.getDay()]} ${dm(d)}: ${lab}"><span class="lb">${c?sname(c.s,d):'—'}</span>${isW(c)?`<span class="tm">${c.a}-${c.b}</span>`:''}</${tag}>`;
 }
 function render(fl){
-  const D=days(),V=vis(),T=iso(T0),last=V[V.length-1],pages=Math.ceil((AHEAD+1)/7);
-  $('wlab').innerHTML=`${dm(V[0])} a ${dm(last)}<small>${off===0?'a partir de hoje · ':''}semana ${off/7+1} de ${pages}</small>`;
-  $('prev').disabled=off===0;$('next').disabled=off+7>AHEAD;$('hoje').disabled=off===0;
+  if(off>=days().length)off=0;
+  const D=days(),V=vis(),T=iso(T0),last=V[V.length-1],pages=D.length/7;
+  $('wlab').innerHTML=`${dm(V[0])} a ${dm(last)}<small>semana ${off/7+1} de ${pages}</small>`;
+  $('prev').disabled=off===0;$('next').disabled=off+7>=D.length;$('hoje').disabled=off===0;
   $('mgr').hidden=!isMgr;$('alt').hidden=!isMgr;$('tabE').hidden=!isMgr;if(!isMgr&&tab==='E')setTab('W');
   $('me').innerHTML=user?`<span>${esc(user.email)}${isMgr?' · gestor':''}</span><button class="btn sm" id="out">Sair</button>`:`<button class="btn sm" id="in">Entrar como gestor</button>`;
   $('lead').textContent=isMgr?'Toque num dia para trocar o turno, o horário ou o almoço. As mudanças ficam salvas na hora e aparecem para todos.':'Veja em que turno, horário e almoço cada pessoa trabalha. Só o gestor pode alterar a escala.';
   const blanks=[];emps.forEach(e=>D.forEach(d=>{if(!C(e.id,d))blanks.push(1)}));
   const any=emps.some(e=>D.some(d=>C(e.id,d)));
   $('fill').hidden=!isMgr||loading||!blanks.length;
-  $('fillt').textContent=`${blanks.length} dia${blanks.length>1?'s':''} sem escala nos próximos ${AHEAD} dias. O preenchimento repete a semana anterior e usa a escala padrão onde não houver; os dias já planejados não mudam.`;
+  $('fillt').textContent=`${blanks.length} dia${blanks.length>1?'s':''} sem escala até ${dm(END())}. O preenchimento repete a semana anterior e usa a escala padrão onde não houver; os dias já planejados não mudam.`;
   $('empty').hidden=any||isMgr||loading;
   $('empty').innerHTML='<p><b>A escala ainda não foi publicada.</b></p><p>Volte mais tarde ou fale com o gestor.</p>';
   $('gw').hidden=!any&&!isMgr&&!loading;$('sch').hidden=$('gw').hidden;
@@ -428,7 +432,7 @@ function render(fl){
   const R=isMgr?rests():[],rk=new Set(R.map(x=>x.i+'-'+iso(x.d)));
   $('bd').innerHTML=loading?`<tr><td colspan="${V.length+1}" style="padding:24px;color:var(--mute);text-align:left">Carregando…</td></tr>`:shown.map(e=>{const i=emps.indexOf(e),tag=isMgr?'button':'div';
     return `<tr><th class="nm" scope="row"><span class="who">${esc(e.nome)}<small>${e.almoco?'Almoço '+e.almoco:'Sem almoço padrão'}</small></span></th>`+
-    V.map(d=>{const c=C(e.id,d),cls=`${rk.has(i+'-'+iso(d))?' warn':''}${isCus(c,d)?' cus':''}${fl&&fl.has(e.id+'-'+iso(d))?' flash':''}`;
+    V.map(d=>{const c=C(e.id,d),cls=`${d<T0?' past':''}${rk.has(i+'-'+iso(d))?' warn':''}${isCus(c,d)?' cus':''}${fl&&fl.has(e.id+'-'+iso(d))?' flash':''}`;
       return `<td class="${iso(d)===T?'hoje':''}${d.getDay()===1?' ws':''}">${cellHtml(e,i,d,c,cls,tag)}</td>`}).join('')+'</tr>'}).join('');
   // lista pessoal
   $('mine').hidden=!ver||loading||!any;
@@ -465,7 +469,7 @@ function setCell(i,d,cell,opt){
   else if(complete&&!isW(old)&&isW(cell)&&n===6)msg=`Atenção: ${e.nome} ficou com 6 dias de trabalho na semana de ${dm(wk[0])} a ${dm(wk[6])}.`;
   else if(complete&&n<MIN&&!isW(cell)){
     let sv=isW(old)?old.s:mainShift(e),best=null,sc=-1e9;
-    wk.forEach(x=>{const c=G(x);if(iso(x)===iso(d)||isW(c)||x<T0||x>END())return;let s0=sv;if(isSun(x)&&s0==='T')s0='M';
+    wk.forEach(x=>{const c=G(x);if(iso(x)===iso(d)||isW(c)||x<base()||x>END())return;let s0=sv;if(isSun(x)&&s0==='T')s0='M';
       let s=-cov(x,s0);if(Math.abs((x-d)/864e5)>1.5)s+=10;if(s>sc){sc=s;best=x}});
     if(best){if(isSun(best)&&sv==='T')sv='M';const keep=isW(old)&&old.s===sv&&isSun(best)===isSun(d);
       mod.set(iso(best),keep?{...old}:mk(sv,best));msg+=` ${WDL[best.getDay()]} ${dm(best)} voltou a ser ${sname(sv,best).toLowerCase()} para manter 5 dias.`}
@@ -499,7 +503,7 @@ function drawPick(){
   $('tms').hidden=s==='F';$('allw').hidden=s==='F'||isSun(d);
   $('lw').hidden=s==='F'||isSun(d);$('lallw').hidden=s==='F'||isSun(d);
   if(s!=='F'){$('ta').value=a;$('tb').value=b;$('du').textContent=`Plantão de ${dh(dur({a,b}))}`+(isSun(d)?' · domingo sem almoço':'')+(isCus({s,a,b},d)?' · horário diferente do padrão':'');
-    $('allt').textContent=`Usar este horário em todos os dias de ${e.nome} no turno da ${sname(s,d).toLowerCase()} (próximos ${AHEAD} dias)`;
+    $('allt').textContent=`Usar este horário em todos os dias de ${e.nome} no turno da ${sname(s,d).toLowerCase()} (até ${dm(END())})`;
     $('lallt').textContent=`Definir esse horário de almoço para ${e.nome}`}
   lunchHint();
 }
@@ -624,7 +628,7 @@ $('ver').addEventListener('change',()=>{ver=$('ver').value;try{localStorage.setI
 $('bd').addEventListener('click',e=>{const b=e.target.closest('button.cell');if(b&&isMgr)openP(+b.dataset.i,b.dataset.d)});
 $('fillb').addEventListener('click',()=>{if(isMgr)fill()});
 $('prev').addEventListener('click',()=>{if(off>0){off-=7;render()}});
-$('next').addEventListener('click',()=>{if(off+7<=AHEAD){off+=7;render()}});
+$('next').addEventListener('click',()=>{if(off+7<days().length){off+=7;render()}});
 $('hoje').addEventListener('click',()=>{off=0;render()});
 $('po').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b||!cur)return;const s=b.dataset.s;
   if(s!==cur.s&&s!=='F'){const c=C(emps[cur.i].id,cur.d),keep=cur.orig===s&&isW(c)?[c.a,c.b]:dflt(s,cur.d);cur.a=keep[0];cur.b=keep[1]}
