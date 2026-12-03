@@ -122,10 +122,14 @@ input[type=text]{font:500 16px Inter,sans-serif;min-height:44px;padding:0 10px;b
 .team li.off .nm{color:var(--mute)}
 .team input[type=text]{flex:1 1 160px}
 .btn.warn{border-color:var(--red);color:var(--red)}
-.grid{width:max-content;min-width:100%}
-.grid td,.grid thead th:not(.nm){min-width:84px}
+.grid{width:100%;min-width:840px;table-layout:fixed}
+.grid th.nm{width:140px}
+.grid thead th{font-size:14px}.grid thead th small{font-size:13px}
 .grid .ws{border-left:2px solid var(--ink)}
-.cell{height:68px}
+.cell{height:88px;max-width:none}
+.cell .lb{font-size:19px}
+.cell .tm{font-size:14px}
+.grid td{padding:5px 3px}
 .cell .al{font-weight:500;font-size:11px;white-space:nowrap;opacity:.9}
 .cell .al.ov{text-decoration:underline;text-underline-offset:2px}
 .lunch{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;align-items:end}
@@ -136,6 +140,11 @@ input[type=text]{font:500 16px Inter,sans-serif;min-height:44px;padding:0 10px;b
 .team .alm{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
 .fillbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px;padding:10px 12px;background:var(--panel);font-size:14px}
 .fillbar span{flex:1 1 220px}
+.nav{display:flex;align-items:center;gap:8px;flex:1 1 100%;max-width:520px}
+.nav b{flex:1;text-align:center;font:600 19px/1.2 "Source Serif 4",serif}
+.nav b small{display:block;font:500 13px Inter,sans-serif;color:var(--mute)}
+.nav .btn{min-width:48px;font-size:20px;padding:0}
+@media(max-width:600px){.grid th.nm{width:104px}.grid{min-width:804px}}
 .scrollhint{font-size:13px;color:var(--mute);margin:0 0 8px}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}.cell.flash{animation:none}}
 </style>
@@ -160,13 +169,18 @@ input[type=text]{font:500 16px Inter,sans-serif;min-height:44px;padding:0 10px;b
 
     <section id="vW">
       <div class="wk">
-        <b id="wlab"></b>
+        <div class="nav">
+          <button class="btn" id="prev" aria-label="Semana anterior">‹</button>
+          <b id="wlab"></b>
+          <button class="btn" id="next" aria-label="Próxima semana">›</button>
+        </div>
+        <button class="btn sm" id="hoje">Hoje</button>
         <label class="sel">Ver escala de <select id="ver"></select></label>
       </div>
       <div class="fillbar" id="fill" hidden><span id="fillt"></span><button class="btn pri sm" id="fillb">Preencher próximos dias</button></div>
       <ul class="mine" id="mine" hidden></ul>
       <div class="empty" id="empty" hidden></div>
-      <p class="scrollhint" id="sch">Hoje é a primeira coluna. Arraste para o lado para ver os próximos 30 dias.</p>
+      <p class="scrollhint" id="sch">Hoje é sempre o primeiro dia. Use as setas para ver as próximas semanas, até 30 dias à frente.</p>
       <div class="wrap" id="gw"><table class="grid" aria-label="Escala dos próximos 30 dias">
         <thead><tr id="hd"></tr></thead>
         <tbody id="bd"></tbody>
@@ -189,7 +203,7 @@ input[type=text]{font:500 16px Inter,sans-serif;min-height:44px;padding:0 10px;b
         <p class="note">Fundo vermelho: turno sem ninguém. Horário sublinhado: diferente do padrão.</p>
         <div class="bar">
           <button class="btn" id="undo" disabled>Desfazer</button>
-          <button class="btn pri" id="copy">Copiar próximos 7 dias</button>
+          <button class="btn pri" id="copy">Copiar estes 7 dias</button>
         </div>
       </div>
     </section>
@@ -309,6 +323,8 @@ try{ver=localStorage.getItem('escala.ver')||''}catch(e){}
 const key=(id,d)=>id+'|'+(typeof d==='string'?d:iso(d));
 const C=(id,d)=>cells.get(key(id,d))||null;
 const days=()=>Array.from({length:AHEAD+1},(_,k)=>add(T0,k));
+let off=0;   // início da semana mostrada, em dias a partir de hoje (0, 7, 14, 21, 28)
+const vis=()=>days().slice(off,off+7);
 const END=()=>add(T0,AHEAD);
 const weekOf=d=>{const m=monday(d);return Array.from({length:7},(_,k)=>add(m,k))};
 const isW=c=>c&&c.s!=='F';
@@ -391,11 +407,12 @@ function weekAlerts(){ // 6 ou 7 dias de trabalho na semana (segunda a domingo)
 /* ---------- desenho ---------- */
 function cellHtml(e,i,d,c,cls,tag){
   const L=lunchOf(e.id,d,c),lab=!c?'sem escala':c.s==='F'?'Folga':`${sname(c.s,d)}, ${c.a} às ${c.b}${L?', almoço '+L:''}`;
-  return `<${tag} class="cell c${c?c.s:'X'}${cls}" data-i="${i}" data-d="${iso(d)}" aria-label="${esc(e.nome)}, ${WDL[d.getDay()]} ${dm(d)}: ${lab}"><span class="lb">${c?sname(c.s,d):'—'}</span>${isW(c)?`<span class="tm">${c.a}-${c.b}</span>`:''}${L?`<span class="al${c.l?' ov':''}">Almoço ${L}</span>`:''}</${tag}>`;
+  return `<${tag} class="cell c${c?c.s:'X'}${cls}" data-i="${i}" data-d="${iso(d)}" aria-label="${esc(e.nome)}, ${WDL[d.getDay()]} ${dm(d)}: ${lab}"><span class="lb">${c?sname(c.s,d):'—'}</span>${isW(c)?`<span class="tm">${c.a}-${c.b}</span>`:''}</${tag}>`;
 }
 function render(fl){
-  const D=days(),T=iso(T0),end=END();
-  $('wlab').textContent=`Hoje, ${dm(T0)}, até ${dm(end)}/${end.getFullYear()}`;
+  const D=days(),V=vis(),T=iso(T0),last=V[V.length-1],pages=Math.ceil((AHEAD+1)/7);
+  $('wlab').innerHTML=`${dm(V[0])} a ${dm(last)}<small>${off===0?'a partir de hoje · ':''}semana ${off/7+1} de ${pages}</small>`;
+  $('prev').disabled=off===0;$('next').disabled=off+7>AHEAD;$('hoje').disabled=off===0;
   $('mgr').hidden=!isMgr;$('alt').hidden=!isMgr;$('tabE').hidden=!isMgr;if(!isMgr&&tab==='E')setTab('W');
   $('me').innerHTML=user?`<span>${esc(user.email)}${isMgr?' · gestor':''}</span><button class="btn sm" id="out">Sair</button>`:`<button class="btn sm" id="in">Entrar como gestor</button>`;
   $('lead').textContent=isMgr?'Toque num dia para trocar o turno, o horário ou o almoço. As mudanças ficam salvas na hora e aparecem para todos.':'Veja em que turno, horário e almoço cada pessoa trabalha. Só o gestor pode alterar a escala.';
@@ -407,15 +424,15 @@ function render(fl){
   $('empty').innerHTML='<p><b>A escala ainda não foi publicada.</b></p><p>Volte mais tarde ou fale com o gestor.</p>';
   $('gw').hidden=!any&&!isMgr&&!loading;$('sch').hidden=$('gw').hidden;
   const shown=ver?emps.filter(e=>String(e.id)===ver):emps;
-  $('hd').innerHTML='<th class="nm" scope="col">Funcionário</th>'+D.map(d=>`<th scope="col" class="${iso(d)===T?'hoje':''}${d.getDay()===1?' ws':''}">${WD[d.getDay()]}${isSun(d)?' 12h':''}<small>${dm(d)}${iso(d)===T?' · hoje':''}</small></th>`).join('');
+  $('hd').innerHTML='<th class="nm" scope="col">Funcionário</th>'+V.map(d=>`<th scope="col" class="${iso(d)===T?'hoje':''}${d.getDay()===1?' ws':''}">${WD[d.getDay()]}${isSun(d)?' 12h':''}<small>${dm(d)}${iso(d)===T?' · hoje':''}</small></th>`).join('');
   const R=isMgr?rests():[],rk=new Set(R.map(x=>x.i+'-'+iso(x.d)));
-  $('bd').innerHTML=loading?`<tr><td colspan="${D.length+1}" style="padding:24px;color:var(--mute);text-align:left">Carregando…</td></tr>`:shown.map(e=>{const i=emps.indexOf(e),tag=isMgr?'button':'div';
-    return `<tr><th class="nm" scope="row"><span class="who">${esc(e.nome)}<small>${{M:'Manhã',T:'Tarde',N:'Noite'}[mainShift(e)]}${e.almoco?' · almoço '+e.almoco:''}</small></span></th>`+
-    D.map(d=>{const c=C(e.id,d),cls=`${rk.has(i+'-'+iso(d))?' warn':''}${isCus(c,d)?' cus':''}${fl&&fl.has(e.id+'-'+iso(d))?' flash':''}`;
+  $('bd').innerHTML=loading?`<tr><td colspan="${V.length+1}" style="padding:24px;color:var(--mute);text-align:left">Carregando…</td></tr>`:shown.map(e=>{const i=emps.indexOf(e),tag=isMgr?'button':'div';
+    return `<tr><th class="nm" scope="row"><span class="who">${esc(e.nome)}<small>${e.almoco?'Almoço '+e.almoco:'Sem almoço padrão'}</small></span></th>`+
+    V.map(d=>{const c=C(e.id,d),cls=`${rk.has(i+'-'+iso(d))?' warn':''}${isCus(c,d)?' cus':''}${fl&&fl.has(e.id+'-'+iso(d))?' flash':''}`;
       return `<td class="${iso(d)===T?'hoje':''}${d.getDay()===1?' ws':''}">${cellHtml(e,i,d,c,cls,tag)}</td>`}).join('')+'</tr>'}).join('');
   // lista pessoal
   $('mine').hidden=!ver||loading||!any;
-  if(ver&&any){const e=emps.find(x=>String(x.id)===ver);if(e)$('mine').innerHTML=D.map(d=>{const c=C(e.id,d),L=lunchOf(e.id,d,c);
+  if(ver&&any){const e=emps.find(x=>String(x.id)===ver);if(e)$('mine').innerHTML=V.map(d=>{const c=C(e.id,d),L=lunchOf(e.id,d,c);
     return `<li class="${iso(d)===T?'hoje':''}"><span class="d">${WDL[d.getDay()]}<small>${dm(d)}${iso(d)===T?' · hoje':''}</small></span><span><span class="chip c${c?c.s:'X'}">${c?c.s:'—'}</span> ${c?sname(c.s,d):'Sem escala'}</span><span class="t">${isW(c)?c.a+'-'+c.b:''}${L?`<br><small>almoço ${L}</small>`:''}</span></li>`}).join('')}
   if(isMgr&&!loading){
     const A=[],tl=timeline(),from=tl.prevHas?0:(()=>{let m=0;while(m<tl.W&&!tl.sched[m])m++;return m})();
@@ -429,8 +446,8 @@ function render(fl){
     if(six.length)A.push('<p><b>6 dias de trabalho na semana:</b> '+six.map(wl).join(', ')+'. Fora do 5x2 — confira hora extra e descanso semanal.</p>');
     if(R.length)A.push('<p><b>Descanso curto entre plantões</b> (menos de 11h, ponto vermelho): '+R.slice(0,8).map(x=>`${esc(emps[x.i].nome)} — ${WD[x.d.getDay()]} ${dm(x.d)} (${x.gap<0?'plantões se sobrepõem':dh(x.gap)})`).join('; ')+(R.length>8?` e mais ${R.length-8}`:'')+'.</p>');
     $('al').innerHTML=A.join('');
-    $('chd').innerHTML='<th class="nm" scope="col">Turno</th>'+D.map(d=>`<th scope="col" class="${iso(d)===T?'hoje':''}${d.getDay()===1?' ws':''}">${WD[d.getDay()]}<small>${dm(d)}</small></th>`).join('');
-    $('cbd').innerHTML=['M','T','N'].map(s=>`<tr><th class="nm" scope="row"><span class="chip c${s}" style="width:22px;height:22px;font-size:12px;margin-right:6px">${s}</span>${{M:'Manhã / Dia',T:'Tarde',N:'Noite'}[s]}</th>`+D.map(d=>{
+    $('chd').innerHTML='<th class="nm" scope="col">Turno</th>'+V.map(d=>`<th scope="col" class="${iso(d)===T?'hoje':''}${d.getDay()===1?' ws':''}">${WD[d.getDay()]}<small>${dm(d)}</small></th>`).join('');
+    $('cbd').innerHTML=['M','T','N'].map(s=>`<tr><th class="nm" scope="row"><span class="chip c${s}" style="width:22px;height:22px;font-size:12px;margin-right:6px">${s}</span>${{M:'Manhã / Dia',T:'Tarde',N:'Noite'}[s]}</th>`+V.map(d=>{
       const cl=d.getDay()===1?' ws':'';if(isSun(d)&&s==='T')return `<td class="na${cl}">—</td>`;const n=cov(d,s);return `<td class="${n===0?'zero':''}${cl}">${n}</td>`}).join('')+'</tr>').join('');
   }else $('al').innerHTML='';
   $('undo').disabled=!undoS.length;
@@ -606,6 +623,9 @@ $('tabW').addEventListener('click',()=>setTab('W'));$('tabH').addEventListener('
 $('ver').addEventListener('change',()=>{ver=$('ver').value;try{localStorage.setItem('escala.ver',ver)}catch(e){}if(ver)$('hp').value=ver;render()});
 $('bd').addEventListener('click',e=>{const b=e.target.closest('button.cell');if(b&&isMgr)openP(+b.dataset.i,b.dataset.d)});
 $('fillb').addEventListener('click',()=>{if(isMgr)fill()});
+$('prev').addEventListener('click',()=>{if(off>0){off-=7;render()}});
+$('next').addEventListener('click',()=>{if(off+7<=AHEAD){off+=7;render()}});
+$('hoje').addEventListener('click',()=>{off=0;render()});
 $('po').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b||!cur)return;const s=b.dataset.s;
   if(s!==cur.s&&s!=='F'){const c=C(emps[cur.i].id,cur.d),keep=cur.orig===s&&isW(c)?[c.a,c.b]:dflt(s,cur.d);cur.a=keep[0];cur.b=keep[1]}
   cur.s=s;drawPick();$('po').querySelector('.cur')?.focus()});
@@ -627,8 +647,8 @@ $('lgf').addEventListener('submit',async e=>{e.preventDefault();$('lgs').disable
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(cur)closeP();closeSheet('lg')}if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!cur&&isMgr&&!/INPUT|SELECT/.test(document.activeElement?.tagName||'')){e.preventDefault();undo()}});
 $('hd1').addEventListener('change',histDay);$('hp').addEventListener('change',histPerson);$('hm').addEventListener('change',histPerson);
 $('copy').addEventListener('click',async()=>{
-  const D=days().slice(0,7);
-  const t=`ESCALA ${dm(D[0])} a ${dm(D[6])}\nSeg a Sáb: Manhã 06:00-15:24 · Tarde 14:00-23:24 · Noite 22:00-06:24 (1h de almoço)\nDomingo (12h): Dia 06:00-18:00 · Noite 18:00-06:00\n\n`+
+  const D=vis();
+  const t=`ESCALA ${dm(D[0])} a ${dm(D[D.length-1])}\nSeg a Sáb: Manhã 06:00-15:24 · Tarde 14:00-23:24 · Noite 22:00-06:24 (1h de almoço)\nDomingo (12h): Dia 06:00-18:00 · Noite 18:00-06:00\n\n`+
     emps.map(e=>`${e.nome}\n`+D.map(d=>{const c=C(e.id,d),L=lunchOf(e.id,d,c);return `  ${WD[d.getDay()]} ${dm(d)}: ${!c?'—':c.s==='F'?'Folga':`${sname(c.s,d)} ${c.a}-${c.b}${L?` (almoço ${L})`:''}`}`}).join('\n')).join('\n\n');
   try{await navigator.clipboard.writeText(t);toast('Escala copiada. Cole no WhatsApp ou e-mail.',false)}catch(e){toast('Não foi possível copiar neste navegador.',false)}
 });
