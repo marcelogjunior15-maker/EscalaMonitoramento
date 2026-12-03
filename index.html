@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escala da equipe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: prática, de chão de operação — clara como um quadro de escala na parede.
+   IDEA: o quadro de turnos impresso, com fichas coloridas por turno e o horário escrito em cada ficha.
+   PICTURE: a própria grade da semana, no topo, com datas reais e o dia de hoje marcado.
+   COLOUR and TYPE: branco, tinta #121212, vermelho #e3120b para alertas; Source Serif 4 + Inter.
+   LAYOUT: título, abas Semana/Histórico, navegação de semana, grade, alertas e cobertura (gestor). */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e9eef1);--mute:light-dark(#5b6670,#9aa7b0);
+--line:light-dark(#dfe5e8,#24323a);--panel:light-dark(#e3ecf0,#17242b);--red:#e3120b;
+--M:light-dark(#f4c95d,#d9ad3f);--Mi:#2d2100;
+--T:light-dark(#2e6f8e,#3f8db3);--Ti:#fff;
+--N:light-dark(#4b3f72,#7464aa);--Ni:#fff;
+--F:light-dark(#eef1f3,#1f2b32);--Fi:light-dark(#6b7780,#8d9aa3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(4vw,10px);max-width:1040px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:700;font-size:13px;padding:3px 10px}
+.who-am-i{font-size:14px;color:var(--mute);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+h1{font:600 clamp(28px,5vw,42px)/1.05 "Source Serif 4",Georgia,serif;margin:10px 0 6px;text-wrap:balance}
+h2{font:600 22px/1.2 "Source Serif 4",Georgia,serif;margin:28px 0 10px}
+h3{font:600 18px/1.25 "Source Serif 4",Georgia,serif;margin:0 0 10px}
+.lead{color:var(--mute);margin:0 0 14px;max-width:66ch}
+.tabs{display:flex;gap:0;border-bottom:2px solid var(--ink);margin:8px 0 16px}
+.tabs button{min-height:44px;padding:0 18px;border:0;background:none;color:var(--mute);font:600 15px Inter,sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.wk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.wk b{font:600 19px/1.2 "Source Serif 4",serif;min-width:11ch;text-align:center}
+label.sel{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+select,input[type=date],input[type=month],input[type=email],input[type=password],input[type=time]{font:500 16px Inter,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0;padding:0;list-style:none}
+.legend li{display:flex;align-items:center;gap:8px;font-size:14px;background:var(--panel);padding:6px 10px 6px 6px}
+.legend span.h{color:var(--mute);white-space:nowrap}
+.legend li.dom{padding-left:10px;flex-wrap:wrap;column-gap:8px;row-gap:0}.legend li.dom span{color:var(--mute)}
+.chip{display:inline-grid;place-items:center;width:26px;height:26px;font-weight:700;font-size:13px;flex:none}
+.cM{background:var(--M);color:var(--Mi)}.cT{background:var(--T);color:var(--Ti)}.cN{background:var(--N);color:var(--Ni)}.cF{background:var(--F);color:var(--Fi)}
+.cX{background:none;color:var(--mute);border:1px dashed var(--line)!important}
+table{border-collapse:collapse;width:100%}
+.wrap{overflow-x:auto;margin:0 -2px}.grid{min-width:640px}
+.grid th,.grid td{border-bottom:1px solid var(--line);padding:4px 2px;text-align:center}
+.grid thead th{font-size:13px;font-weight:600;color:var(--mute);padding-bottom:8px;line-height:1.25}
+.grid thead th small{display:block;font-weight:500;font-size:12px}
+.grid thead th.hoje{color:var(--bg);background:var(--red)}
+.grid th.nm{text-align:left;padding-left:0;width:120px;position:sticky;left:0;background:var(--bg);z-index:1}
+.who{display:flex;flex-direction:column;align-items:flex-start;font-weight:600;font-size:15px;line-height:1.2}
+.who small{font-weight:500;font-size:12px;color:var(--mute)}
+.who small.six{color:var(--red);font-weight:700}
+.cell{width:100%;min-width:72px;max-width:112px;height:56px;border:0;font:700 14px/1.1 Inter,sans-serif;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 2px;margin:0 auto}
+button.cell{cursor:pointer}
+.cell .lb{font-weight:700;font-size:15px}
+.cell .tm{font-weight:400;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cell.cus .tm{text-decoration:underline;text-underline-offset:2px}
+.cell.past{opacity:.55}
+td.hoje{background:light-dark(#fdecea,#3a1513)}
+.cell.warn::after{content:"";position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--bg)}
+.cell.flash{animation:fl .9s ease-out}
+@keyframes fl{0%{box-shadow:0 0 0 4px var(--red)}100%{box-shadow:0 0 0 0 transparent}}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.mine{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:6px}
+.mine li{display:grid;grid-template-columns:7.5em 1fr auto;gap:10px;align-items:center;padding:10px 12px;background:var(--panel)}
+.mine li.hoje{outline:2px solid var(--red)}
+.mine li.past{opacity:.6}
+.mine .d{font-weight:600}.mine .d small{display:block;font-weight:500;color:var(--mute);font-size:13px}
+.mine .t{font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{padding:22px;background:var(--panel);margin:0 0 12px}
+.empty p{margin:0 0 12px}
+.cov th,.cov td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:center;font-size:14px}
+.cov th:first-child{text-align:left}
+.cov td.low{color:var(--red);font-weight:700}.cov td.zero{background:var(--red);color:#fff;font-weight:700}.cov td.na{color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.alerts{margin:14px 0 0;padding:10px 12px;border-left:4px solid var(--red);background:var(--panel);font-size:14px}
+.alerts:empty{display:none}.alerts p{margin:0}.alerts p+p{margin-top:6px}
+.btn{min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:default}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.hist{display:grid;gap:28px}
+@media(min-width:860px){.hist{grid-template-columns:1fr 1fr}}
+.hl{width:100%}.hl th,.hl td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;font-size:14px;vertical-align:top}
+.hl th{color:var(--mute);font-weight:600;font-size:13px}
+.hl td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.grp{margin:0 0 10px}.grp b{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.grp ul{margin:0;padding:0 0 0 34px;list-style:none;font-size:15px}
+.sum{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0;font-size:14px}
+.sum b{font:600 24px/1 "Source Serif 4",serif;display:block}
+.msg{padding:14px;background:var(--panel);font-size:15px}
+.toast{position:fixed;left:50%;bottom:16px;transform:translate(-50%,160%);width:min(560px,calc(100% - 24px));background:var(--ink);color:var(--bg);padding:12px 14px;display:flex;gap:12px;align-items:center;transition:transform .25s;z-index:40;font-size:14px}
+.toast.on{transform:translate(-50%,0)}
+.toast button{margin-left:auto;flex:none;background:none;border:1px solid currentColor;color:inherit;font:600 14px Inter;min-height:36px;padding:0 12px;cursor:pointer}
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.35);display:none;align-items:flex-end;justify-content:center;z-index:30}
+.sheet.on{display:flex}
+.pick{background:var(--bg);width:min(480px,100%);max-height:100%;overflow:auto;padding:18px 16px 20px;box-shadow:0 -8px 30px rgb(0 0 0/.25)}
+.pick p{margin:0 0 14px;color:var(--mute);font-size:14px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opt{min-height:56px;border:0;font:600 15px Inter,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
+.opt small{font-weight:500;font-size:12px;opacity:.85}
+.opt.cur{outline:3px solid var(--ink);outline-offset:2px}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.times label,.fld{display:flex;flex-direction:column;font-size:13px;font-weight:600;gap:4px}
+.fld{margin-bottom:12px}
+[hidden]{display:none!important}
+.dur{grid-column:1/-1;font-size:13px;color:var(--mute);margin:0}
+.all{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:14px;min-height:44px}
+.all input{width:20px;height:20px;flex:none}
+.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.err{color:var(--red);font-size:14px;margin:0 0 8px}
+input[type=text]{font:500 16px Inter,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);flex:1 1 220px;max-width:360px}
+.team{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-width:720px}
+.team li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;background:var(--panel)}
+.team li .nm{flex:1 1 140px;font-weight:600}
+.team li.off .nm{color:var(--mute)}
+.team input[type=text]{flex:1 1 160px}
+.btn.warn{border-color:var(--red);color:var(--red)}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}.cell.flash{animation:none}}
+</style>
+</head>
+<body>
+<main class="band">
+  <div class="top">
+    <span class="tab">Escala 5x2</span>
+    <div class="who-am-i" id="me"></div>
+  </div>
+  <h1>Escala da equipe</h1>
+  <p class="lead" id="lead">Veja em que turno e horário cada pessoa trabalha. Só o gestor pode alterar a escala.</p>
+
+  <div class="msg" id="setup" hidden></div>
+
+  <div id="app">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabW" aria-selected="true">Semana</button>
+      <button role="tab" id="tabH" aria-selected="false">Histórico</button>
+      <button role="tab" id="tabE" aria-selected="false" hidden>Equipe</button>
+    </div>
+
+    <section id="vW">
+      <div class="wk">
+        <button class="btn sm" id="prev" aria-label="Semana anterior">‹</button>
+        <b id="wlab"></b>
+        <button class="btn sm" id="next" aria-label="Próxima semana">›</button>
+        <button class="btn sm" id="hoje">Hoje</button>
+        <label class="sel">Ver escala de <select id="ver"></select></label>
+      </div>
+      <ul class="mine" id="mine" hidden></ul>
+      <div class="empty" id="empty" hidden></div>
+      <div class="wrap" id="gw"><table class="grid" aria-label="Escala da semana">
+        <thead><tr id="hd"></tr></thead>
+        <tbody id="bd"></tbody>
+      </table></div>
+      <ul class="legend" aria-label="Horários padrão">
+        <li><span class="chip cM">M</span><b>Manhã</b><span class="h">06:00-15:24</span></li>
+        <li><span class="chip cT">T</span><b>Tarde</b><span class="h">14:00-23:24</span></li>
+        <li><span class="chip cN">N</span><b>Noite</b><span class="h">22:00-06:24</span></li>
+        <li class="dom"><b>Domingo 12h</b><span>Dia 06:00-18:00 · Noite 18:00-06:00</span></li>
+      </ul>
+
+      <div id="mgr" hidden>
+        <div class="alerts" id="al" role="status"></div>
+        <h2>Pessoas por turno</h2>
+        <div class="wrap"><table class="cov" aria-label="Cobertura por turno">
+          <thead><tr id="chd"></tr></thead>
+          <tbody id="cbd"></tbody>
+        </table></div>
+        <p class="note">Mínimo de 2 por turno de segunda a sábado e 1 por plantão no domingo. Horário sublinhado = diferente do padrão.</p>
+        <div class="bar">
+          <button class="btn" id="undo" disabled>Desfazer</button>
+          <button class="btn pri" id="copy">Copiar escala</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="vH" hidden>
+      <div class="hist">
+        <div>
+          <h3>Quem trabalhou num dia</h3>
+          <div class="row"><input type="date" id="hd1" aria-label="Dia"></div>
+          <div id="hdo" style="margin-top:12px"></div>
+        </div>
+        <div>
+          <h3>Dias de uma pessoa</h3>
+          <div class="row"><select id="hp" aria-label="Pessoa"></select><input type="month" id="hm" aria-label="Mês"></div>
+          <div id="hpo" style="margin-top:12px"></div>
+        </div>
+      </div>
+      <div id="alt" hidden>
+        <h2>Últimas alterações</h2>
+        <div class="wrap"><table class="hl"><thead><tr><th>Quando</th><th>Quem</th><th>Funcionário</th><th>Dia</th><th>Mudança</th></tr></thead><tbody id="altb"></tbody></table></div>
+      </div>
+    </section>
+
+    <section id="vE" hidden>
+      <h3>Novo colaborador</h3>
+      <form class="row" id="nf">
+        <input type="text" id="nn" placeholder="Nome" aria-label="Nome do novo colaborador" maxlength="60" required>
+        <button class="btn pri" id="nb">Adicionar</button>
+      </form>
+      <p class="note">Quem entra aparece no fim da escala, com os dias em branco. Toque nos dias dele para montar a semana.</p>
+      <h2>Na escala</h2>
+      <ul class="team" id="ta1"></ul>
+      <div id="ina" hidden>
+        <h2>Fora da escala</h2>
+        <p class="note" style="margin:0 0 10px">Continuam no histórico. Toque em "Voltar à escala" para incluir de novo.</p>
+        <ul class="team" id="ta2"></ul>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div class="sheet" id="sh" aria-hidden="true">
+  <div class="pick" role="dialog" aria-modal="true" aria-labelledby="pt">
+    <h3 id="pt"></h3>
+    <p id="pp"></p>
+    <div class="opts" id="po"></div>
+    <div class="times" id="tms">
+      <label>Entrada<input type="time" id="ta" step="60"></label>
+      <label>Saída<input type="time" id="tb" step="60"></label>
+      <p class="dur" id="du"></p>
+    </div>
+    <label class="all" id="allw"><input type="checkbox" id="all"><span id="allt"></span></label>
+    <div class="acts"><button class="btn" id="cn">Cancelar</button><button class="btn pri" id="ok">Salvar</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="lg" aria-hidden="true">
+  <form class="pick" id="lgf" role="dialog" aria-modal="true" aria-labelledby="lgt">
+    <h3 id="lgt">Entrar como gestor</h3>
+    <p>Só o gestor precisa entrar. Os colaboradores veem a escala sem login.</p>
+    <p class="err" id="lge" hidden></p>
+    <label class="fld">E-mail<input type="email" id="lgm" autocomplete="username" required></label>
+    <label class="fld">Senha<input type="password" id="lgp" autocomplete="current-password" required></label>
+    <div class="acts"><button type="button" class="btn" id="lgc">Cancelar</button><button class="btn pri" id="lgs">Entrar</button></div>
+  </form>
+</div>
+
+<div class="toast" id="tt" role="status"><span id="tm"></span><button id="tu">Desfazer</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+{
+/* ===== Configuração do Supabase: Project URL e Publishable key (chave pública, pode ficar no site) ===== */
+const CLOUD_CONFIG = {
+  url: 'https://tibnetgxjsczqftzozkt.supabase.co',
+  key: 'sb_publishable_fQkCJE_KLufoMJR-nAMAow_KkxrfIrk'
+};
+const START = '2026-12-06';   // primeira semana da escala (domingo)
+
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const dm=d=>`${p2(d.getDate())}/${p2(d.getMonth()+1)}`;
+const diff=(a,b)=>Math.round((b-a)/864e5);
+const today=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
+const ANCHOR=pd(START);
+const weekOf=d=>add(ANCHOR,7*Math.floor(diff(ANCHOR,d)/7));
+const WD=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],WDL=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const MIN=5;
+const DEF={wk:{M:['06:00','15:24'],T:['14:00','23:24'],N:['22:00','06:24']},sun:{M:['06:00','18:00'],N:['18:00','06:00']}};
+const isSun=d=>d.getDay()===0;
+const shifts=d=>isSun(d)?['M','N']:['M','T','N'];
+const sname=(s,d)=>s==='F'?'Folga':!s?'—':isSun(d)?{M:'Dia 12h',N:'Noite 12h',T:'Tarde'}[s]:{M:'Manhã',T:'Tarde',N:'Noite'}[s];
+const dflt=(s,d)=>(isSun(d)?DEF.sun:DEF.wk)[s]||DEF.wk[s];
+const mk=(s,d)=>s==='F'?{s:'F'}:{s,a:dflt(s,d)[0],b:dflt(s,d)[1]};
+const tmin=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+const hh=m=>{m=((m%1440)+1440)%1440;return p2(Math.floor(m/60))+':'+p2(m%60)};
+const dh=m=>Math.floor(m/60)+'h'+(m%60?p2(m%60):'');
+const dur=c=>{let x=tmin(c.b)-tmin(c.a);if(x<=0)x+=1440;return x};
+const isCus=(c,d)=>c&&c.s!=='F'&&(c.a!==dflt(c.s,d)[0]||c.b!==dflt(c.s,d)[1]);
+const same=(x,y)=>(!x&&!y)||(x&&y&&x.s===y.s&&(x.s==='F'||(x.a===y.a&&x.b===y.b)));
+// escala padrão (índices de segunda=0 a domingo=6): domingo com 2 pessoas, de seg a sáb no máximo 1 folga por turno
+const PLAN=[['M',[2,3],'M'],['M',[0,6]],['M',[5,6]],['T',[0,6]],['T',[5,6]],['T',[2,6]],['N',[0,6]],['N',[5,6]],['N',[1,2],'N']];
+
+let sb=null,emps=[],all=[],cells=new Map(),ws=null,isMgr=false,user=null,undoS=[],cur=null,tmr=null,ver='',rtT=null,loading=false;
+try{ver=localStorage.getItem('escala.ver')||''}catch(e){}
+const key=(id,d)=>id+'|'+(typeof d==='string'?d:iso(d));
+const C=(id,k)=>cells.get(key(id,add(ws,k)))||null;
+const row=i=>[0,1,2,3,4,5,6].map(k=>C(emps[i].id,k));
+const work=r=>r.filter(c=>c&&c.s!=='F').length;
+const hours=r=>r.reduce((a,c)=>a+(c&&c.s!=='F'?dur(c):0),0);
+const adj=(a,b)=>Math.abs(a-b)===1;
+const cov=(k,s)=>emps.reduce((a,e)=>a+(C(e.id,k)?.s===s?1:0),0);
+const main=r=>{const c={M:0,T:0,N:0};r.forEach((x,k)=>{if(x&&x.s!=='F'&&!isSun(add(ws,k)))c[x.s]++});return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]};
+const fromDb=r=>r.turno==='F'?{s:'F'}:{s:r.turno,a:String(r.entrada).slice(0,5),b:String(r.saida).slice(0,5)};
+const toDb=(id,date,c)=>({funcionario_id:id,dia:date,turno:c.s,entrada:c.s==='F'?null:c.a,saida:c.s==='F'?null:c.b});
+const describe=(txt,date)=>{if(!txt)return '—';const[s,t]=txt.split(' ');return sname(s,pd(date))+(t?' '+t:'')};
+
+function toast(m,u){$('tm').textContent=m;$('tu').hidden=!u;$('tt').classList.add('on');clearTimeout(tmr);tmr=setTimeout(()=>$('tt').classList.remove('on'),5500)}
+
+/* ---------- dados ---------- */
+async function loadEmps(){
+  const {data,error}=await sb.from('escala_funcionarios').select('id,nome,ordem,ativo').order('ordem');
+  if(error)throw error;all=(data||[]).slice().sort((a,b)=>a.ordem-b.ordem||a.id-b.id);emps=all.filter(e=>e.ativo);
+  const opts='<option value="">Todos</option>'+emps.map(e=>`<option value="${e.id}">${esc(e.nome)}</option>`).join('');
+  $('ver').innerHTML=opts;if(!emps.some(e=>String(e.id)===ver))ver='';$('ver').value=ver;
+  const hv=$('hp').value;
+  $('hp').innerHTML=all.map(e=>`<option value="${e.id}">${esc(e.nome)}${e.ativo?'':' (fora da escala)'}</option>`).join('');
+  if(hv&&all.some(e=>String(e.id)===hv))$('hp').value=hv;else if(ver)$('hp').value=ver;
+}
+async function loadRange(a,b){
+  const {data,error}=await sb.from('escala_plantoes').select('funcionario_id,dia,turno,entrada,saida').gte('dia',iso(a)).lte('dia',iso(b));
+  if(error)throw error;return data||[];
+}
+async function loadWeek(silent){
+  if(!silent){loading=true;render()}
+  try{
+    const a=add(ws,-1),b=add(ws,7),rows=await loadRange(a,b);
+    for(let d=a;d<=b;d=add(d,1))emps.forEach(e=>cells.delete(key(e.id,d)));
+    rows.forEach(r=>cells.set(key(r.funcionario_id,r.dia),fromDb(r)));
+  }catch(e){toast('Não foi possível carregar a escala: '+(e.message||e),false)}
+  loading=false;render();
+}
+async function persist(list){
+  const up=list.filter(x=>x.cell).map(x=>toDb(x.id,x.date,x.cell)),del=list.filter(x=>!x.cell);
+  if(up.length){const {error}=await sb.from('escala_plantoes').upsert(up,{onConflict:'funcionario_id,dia'});if(error)throw error}
+  for(const x of del){const {error}=await sb.from('escala_plantoes').delete().eq('funcionario_id',x.id).eq('dia',x.date);if(error)throw error}
+}
+async function commit(list,msg,fl,fromUndo){
+  if(!list.length)return;
+  const before=list.map(x=>({id:x.id,date:x.date,cell:cells.get(key(x.id,x.date))||null}));
+  if(!fromUndo){undoS.push(before);if(undoS.length>40)undoS.shift()}
+  list.forEach(x=>x.cell?cells.set(key(x.id,x.date),x.cell):cells.delete(key(x.id,x.date)));
+  render(fl);if(msg)toast(msg,!fromUndo);
+  try{await persist(list)}catch(e){
+    before.forEach(x=>x.cell?cells.set(key(x.id,x.date),x.cell):cells.delete(key(x.id,x.date)));
+    if(!fromUndo)undoS.pop();render();toast('Não foi salvo: '+(e.message||e),false);
+  }
+}
+function undo(){const b=undoS.pop();if(!b)return;commit(b,'Alteração desfeita.',new Set(b.map(x=>x.id+'-'+x.date)),true)}
+
+/* ---------- regras ---------- */
+function rests(){ // menos de 11h entre um plantão e o seguinte, incluindo o sábado da semana anterior
+  const w=[];emps.forEach((e,i)=>{for(let k=-1;k<6;k++){const c=C(e.id,k),x=C(e.id,k+1);if(!c||!x||c.s==='F'||x.s==='F')continue;
+    const end=k*1440+tmin(c.a)+dur(c),start=(k+1)*1440+tmin(x.a),gap=start-end;if(gap<660)w.push({i,k:k+1,gap})}});return w}
+function gaps(){ // minutos da semana sem ninguém trabalhando
+  const W=10080,n=new Uint8Array(W);let prevHas=false;
+  emps.forEach(e=>{for(let k=-1;k<7;k++){const c=C(e.id,k);if(k===-1&&c)prevHas=true;if(!c||c.s==='F')continue;
+    const s0=k*1440+tmin(c.a),L=dur(c);for(let m=0;m<L;m++){const x=s0+m;if(x>=0&&x<W)n[x]++}}});
+  let from=0;if(!prevHas){while(from<W&&!n[from])from++}
+  const g=[];let s=-1;for(let m=from;m<=W;m++){const z=m<W&&n[m]===0;if(z&&s<0)s=m;if(!z&&s>=0){g.push([s,m]);s=-1}}return g}
+
+/* ---------- desenho ---------- */
+function render(fl){
+  const T=today(),days=[0,1,2,3,4,5,6].map(k=>add(ws,k)),end=days[6];
+  $('wlab').textContent=`${dm(ws)} a ${dm(end)}/${end.getFullYear()}`;
+  $('prev').disabled=ws<=ANCHOR;
+  $('mgr').hidden=!isMgr;$('alt').hidden=!isMgr;$('tabE').hidden=!isMgr;if(!isMgr&&tab==='E')setTab('W');
+  $('me').innerHTML=user?`<span>${esc(user.email)}${isMgr?' · gestor':''}</span><button class="btn sm" id="out">Sair</button>`:`<button class="btn sm" id="in">Entrar como gestor</button>`;
+  $('lead').textContent=isMgr?'Toque num dia para trocar o turno ou o horário. As mudanças ficam salvas na hora e aparecem para todos.':'Veja em que turno e horário cada pessoa trabalha. Só o gestor pode alterar a escala.';
+  const built=emps.some(e=>[0,1,2,3,4,5,6].some(k=>C(e.id,k)));
+  const shown=ver?emps.filter(e=>String(e.id)===ver):emps;
+  $('empty').hidden=built||loading;$('gw').hidden=!built&&!loading;
+  if(!built&&!loading){
+    $('empty').innerHTML=isMgr?`<p><b>Esta semana ainda não tem escala.</b> Monte a partir da semana anterior ou da escala padrão 5x2 e depois ajuste o que precisar.</p><div class="row"><button class="btn pri" id="bPrev"${ws<=ANCHOR?' disabled':''}>Copiar a semana anterior</button><button class="btn" id="bDef">Usar a escala padrão</button></div>`:'<p><b>A escala desta semana ainda não foi publicada.</b></p><p>Volte mais tarde ou fale com o gestor.</p>';
+  }
+  $('hd').innerHTML='<th class="nm" scope="col">Funcionário</th>'+days.map(d=>`<th scope="col"${iso(d)===iso(T)?' class="hoje"':''}>${WD[d.getDay()]}${isSun(d)?' 12h':''}<small>${dm(d)}${iso(d)===iso(T)?' · hoje':''}</small></th>`).join('');
+  const R=isMgr?rests():[],wk=new Set(R.map(x=>x.i+'-'+x.k));
+  $('bd').innerHTML=loading?`<tr><td colspan="8" style="padding:24px;color:var(--mute)">Carregando…</td></tr>`:shown.map(e=>{const i=emps.indexOf(e),r=row(i),w=work(r);
+    return `<tr><th class="nm" scope="row"><span class="who">${esc(e.nome)}<small${w>MIN?' class="six"':''}>${w} dias${w>MIN?' ⚠':''} · ${dh(hours(r))}</small></span></th>`+
+    r.map((c,k)=>{const d=days[k],tag=isMgr?'button':'div',s=c?c.s:'X';
+      const lab=!c?'sem escala':c.s==='F'?'Folga':`${sname(c.s,d)}, ${c.a} às ${c.b}`;
+      const cls=`cell c${s}${wk.has(i+'-'+k)?' warn':''}${isCus(c,d)?' cus':''}${d<T?' past':''}${fl&&fl.has(e.id+'-'+iso(d))?' flash':''}`;
+      return `<td${iso(d)===iso(T)?' class="hoje"':''}><${tag} class="${cls}" data-i="${i}" data-k="${k}" aria-label="${esc(e.nome)}, ${WDL[d.getDay()]} ${dm(d)}: ${lab}"><span class="lb">${c?sname(c.s,d):'—'}</span>${c&&c.s!=='F'?`<span class="tm">${c.a}-${c.b}</span>`:''}</${tag}></td>`}).join('')+'</tr>'}).join('');
+  // lista pessoal
+  $('mine').hidden=!ver||!built||loading;
+  if(ver&&built){const e=emps.find(x=>String(x.id)===ver);if(e)$('mine').innerHTML=days.map((d,k)=>{const c=C(e.id,k);
+    return `<li class="${iso(d)===iso(T)?'hoje':''}${d<T?' past':''}"><span class="d">${WDL[d.getDay()]}<small>${dm(d)}${iso(d)===iso(T)?' · hoje':''}</small></span><span><span class="chip c${c?c.s:'X'}">${c?c.s:'—'}</span> ${c?sname(c.s,d):'Sem escala'}</span><span class="t">${c&&c.s!=='F'?c.a+'-'+c.b:''}</span></li>`}).join('')}
+  if(isMgr&&built&&!loading){
+    const A=[],G=gaps(),six=emps.filter((e,i)=>work(row(i))===6).map(e=>e.nome),sev=emps.filter((e,i)=>work(row(i))===7).map(e=>e.nome),miss=emps.filter((e,i)=>row(i).some(c=>!c)).map(e=>e.nome);
+    if(miss.length)A.push('<p><b>Dias sem escala:</b> '+miss.map(esc).join(', ')+'.</p>');
+    if(G.length)A.push('<p><b>Horário sem ninguém:</b> '+G.slice(0,6).map(([a,b])=>`${WD[days[Math.floor(a/1440)].getDay()]} ${dm(days[Math.floor(a/1440)])} ${hh(a)}-${hh(b)}`).join('; ')+(G.length>6?` e mais ${G.length-6}`:'')+'.</p>');
+    if(sev.length)A.push('<p><b>Sem folga na semana (7 dias):</b> '+sev.map(esc).join(', ')+'. A CLT exige pelo menos 24h seguidas de descanso por semana.</p>');
+    if(six.length)A.push('<p><b>6 dias de trabalho na semana:</b> '+six.map(esc).join(', ')+'. Fora do 5x2 — confira hora extra e descanso semanal.</p>');
+    if(R.length)A.push('<p><b>Descanso curto entre plantões</b> (menos de 11h, ponto vermelho): '+R.map(x=>`${esc(emps[x.i].nome)} — ${WD[days[x.k].getDay()]} ${dm(days[x.k])} (${x.gap<0?'plantões se sobrepõem':dh(x.gap)})`).join('; ')+'.</p>');
+    $('al').innerHTML=A.join('');
+    $('chd').innerHTML='<th scope="col">Turno</th>'+days.map(d=>`<th scope="col">${WD[d.getDay()]}<br><small>${dm(d)}</small></th>`).join('');
+    $('cbd').innerHTML=['M','T','N'].map(s=>`<tr><th scope="row"><span class="chip c${s}" style="width:22px;height:22px;font-size:12px;margin-right:6px">${s}</span>${{M:'Manhã / Dia',T:'Tarde',N:'Noite'}[s]}</th>`+days.map((d,k)=>{
+      if(isSun(d)&&s==='T')return '<td class="na">—</td>';const n=cov(k,s),mn=isSun(d)?1:2;return `<td class="${n===0?'zero':n<mn?'low':''}">${n}</td>`}).join('')+'</tr>').join('');
+  }else $('al').innerHTML='';
+  $('undo').disabled=!undoS.length;
+}
+
+/* ---------- edição (gestor) ---------- */
+function setCell(i,k,cell,extraAll){
+  const e=emps[i],orig=row(i),r=orig.map(c=>c&&{...c}),d=add(ws,k),old=r[k]||{s:'F'};r[k]=cell;
+  let msg=`${e.nome}: ${WDL[d.getDay()]} ${dm(d)} → ${sname(cell.s,d)}${cell.s==='F'?'':' '+cell.a+'-'+cell.b}.`;
+  if(extraAll&&cell.s!=='F'){let n=0;r.forEach((x,kk)=>{if(kk!==k&&x&&x.s===cell.s&&!isSun(add(ws,kk))&&!isSun(d)&&(x.a!==cell.a||x.b!==cell.b)){r[kk]={...cell};n++}});if(n)msg=msg.slice(0,-1)+` (e mais ${n} dia${n>1?'s':''}).`}
+  const complete=r.every(Boolean);
+  if(complete&&old.s==='F'&&cell.s!=='F'&&work(r)===7)msg=`Atenção: ${e.nome} ficou sem folga — 7 dias de trabalho nesta semana.`;
+  else if(complete&&old.s==='F'&&cell.s!=='F'&&work(r)===6)msg=`Atenção: ${e.nome} ficou com 6 dias de trabalho nesta semana.`;
+  else if(complete&&work(r)<MIN&&cell.s==='F'){
+    let sv=old.s==='F'?main(r):old.s,best=-1,sc=-1e9;
+    r.forEach((c,kk)=>{if(kk===k||c.s!=='F')return;const dd=add(ws,kk);let x=sv;if(isSun(dd)&&x==='T')x='M';let s=-(cov(kk,x)-(isSun(dd)?1:2));if(!adj(kk,k))s+=10;if(s>sc){sc=s;best=kk}});
+    if(best>=0){const bd=add(ws,best);if(isSun(bd)&&sv==='T')sv='M';const keep=old.s===sv&&isSun(bd)===isSun(d);
+      r[best]=keep?{s:sv,a:old.a,b:old.b}:mk(sv,bd);msg+=` ${WDL[bd.getDay()]} voltou a ser ${sname(sv,bd).toLowerCase()} para manter 5 dias.`}
+  }
+  const list=r.map((c,kk)=>({id:e.id,date:iso(add(ws,kk)),cell:c,o:orig[kk]})).filter(x=>!same(x.cell,x.o));
+  commit(list,msg,new Set(list.map(x=>x.id+'-'+x.date)));
+}
+async function buildWeek(mode){
+  let src=new Map();
+  if(mode==='prev'){try{(await loadRange(add(ws,-7),add(ws,-1))).forEach(r=>src.set(key(r.funcionario_id,r.dia),fromDb(r)))}catch(e){toast('Erro ao ler a semana anterior.',false);return}
+    if(!src.size){toast('A semana anterior está vazia. Use a escala padrão.',false);return}}
+  const list=[];
+  emps.forEach((e,i)=>{for(let k=0;k<7;k++){if(C(e.id,k))continue;const d=add(ws,k);let c=null;
+    if(mode==='prev'){const p=src.get(key(e.id,add(ws,k-7)));if(p)c={...p}}
+    if(!c){const pl=PLAN[i%PLAN.length],wd=(d.getDay()+6)%7;c=pl[1].includes(wd)?mk('F',d):mk(isSun(d)?(pl[2]||'M'):pl[0],d);if(isSun(d)&&c.s==='T')c=mk('M',d)}
+    list.push({id:e.id,date:iso(d),cell:c})}});
+  commit(list,mode==='prev'?'Semana montada a partir da anterior.':'Semana montada com a escala padrão.',null);
+}
+
+function drawPick(){
+  const {i,k,s,a,b}=cur,d=add(ws,k);
+  $('po').innerHTML=[...shifts(d),'F'].map(x=>`<button class="opt c${x}${s===x?' cur':''}" data-s="${x}">${sname(x,d)}${x!=='F'?`<small>${dflt(x,d)[0]}-${dflt(x,d)[1]}</small>`:''}</button>`).join('');
+  $('tms').hidden=s==='F';$('allw').hidden=s==='F'||isSun(d);
+  if(s!=='F'){$('ta').value=a;$('tb').value=b;$('du').textContent=`Plantão de ${dh(dur({a,b}))}`+(isCus({s,a,b},d)?' · horário diferente do padrão':'');
+    $('allt').textContent=`Usar este horário em todos os dias de ${emps[i].nome} no turno da ${sname(s,d).toLowerCase()} nesta semana`}
+}
+function openSheet(id){$(id).classList.add('on');$(id).setAttribute('aria-hidden','false')}
+function closeSheet(id){$(id).classList.remove('on');$(id).setAttribute('aria-hidden','true')}
+function openP(i,k){
+  const c=C(emps[i].id,k),d=add(ws,k),s=c?c.s:'F',base=c&&c.s!=='F'?[c.a,c.b]:dflt(isSun(d)?'M':main(row(i)),d);
+  cur={i,k,s,a:base[0],b:base[1],orig:c?c.s:null};
+  $('pt').textContent=`${emps[i].nome} · ${WDL[d.getDay()]} ${dm(d)}`;
+  $('pp').textContent=`${work(row(i))} dias de trabalho nesta semana · ${dh(hours(row(i)))} na escala.`;
+  $('all').checked=false;drawPick();openSheet('sh');$('po').querySelector('.cur')?.focus();
+}
+function closeP(){closeSheet('sh');if(cur)document.querySelector(`.cell[data-i="${cur.i}"][data-k="${cur.k}"]`)?.focus();cur=null}
+function savePick(){
+  if(!cur)return;const {i,k,s}=cur,a=$('ta').value,b=$('tb').value,all=$('all').checked&&!$('allw').hidden;
+  if(s!=='F'&&(!a||!b)){$('du').textContent='Preencha entrada e saída.';return}
+  if(s!=='F'&&a===b){$('du').textContent='Entrada e saída não podem ser iguais.';return}
+  const next=s==='F'?{s:'F'}:{s,a,b},c=C(emps[i].id,k);closeP();
+  if(same(c,next)&&!all)return;setCell(i,k,next,all);
+}
+
+/* ---------- histórico ---------- */
+async function histDay(){
+  const v=$('hd1').value;if(!v){$('hdo').innerHTML='';return}
+  $('hdo').innerHTML='<p class="note">Carregando…</p>';
+  const {data,error}=await sb.from('escala_plantoes').select('funcionario_id,dia,turno,entrada,saida').eq('dia',v);
+  if(error){$('hdo').innerHTML=`<p class="err">${esc(error.message)}</p>`;return}
+  const d=pd(v),by={M:[],T:[],N:[],F:[]};
+  (data||[]).forEach(r=>{const e=all.find(x=>x.id===r.funcionario_id);if(e)by[r.turno].push({n:e.nome,c:fromDb(r),o:e.ordem})});
+  if(!data||!data.length){$('hdo').innerHTML=`<p class="msg">Não há escala registrada para ${WDL[d.getDay()].toLowerCase()}, ${dm(d)}/${d.getFullYear()}.</p>`;return}
+  $('hdo').innerHTML=`<p class="note" style="margin:0 0 10px">${WDL[d.getDay()]}, ${dm(d)}/${d.getFullYear()}</p>`+['M','T','N','F'].filter(s=>by[s].length).map(s=>`<div class="grp"><b><span class="chip c${s}">${s}</span>${sname(s,d)} (${by[s].length})</b><ul>${by[s].sort((x,y)=>x.o-y.o).map(x=>`<li>${esc(x.n)}${s!=='F'?` · ${x.c.a}-${x.c.b}`:''}</li>`).join('')}</ul></div>`).join('');
+}
+async function histPerson(){
+  const id=+$('hp').value,m=$('hm').value;if(!id||!m){$('hpo').innerHTML='';return}
+  $('hpo').innerHTML='<p class="note">Carregando…</p>';
+  const a=pd(m+'-01'),b=add(new Date(a.getFullYear(),a.getMonth()+1,1),-1);
+  const {data,error}=await sb.from('escala_plantoes').select('funcionario_id,dia,turno,entrada,saida').eq('funcionario_id',id).gte('dia',iso(a)).lte('dia',iso(b)).order('dia');
+  if(error){$('hpo').innerHTML=`<p class="err">${esc(error.message)}</p>`;return}
+  const rows=(data||[]).slice().sort((x,y)=>x.dia<y.dia?-1:1);
+  if(!rows.length){$('hpo').innerHTML='<p class="msg">Nenhum dia registrado neste mês.</p>';return}
+  const T=iso(today()),cs=rows.map(r=>({d:pd(r.dia),c:fromDb(r),r}));
+  const wkd=cs.filter(x=>x.c.s!=='F'),done=wkd.filter(x=>x.r.dia<=T);
+  $('hpo').innerHTML=`<div class="sum"><span><b>${done.length}</b>dias trabalhados até hoje</span><span><b>${wkd.length}</b>dias na escala do mês</span><span><b>${dh(wkd.reduce((s,x)=>s+dur(x.c),0))}</b>na escala do mês</span></div>`+
+    `<div class="wrap"><table class="hl"><thead><tr><th>Dia</th><th>Turno</th><th>Horário</th></tr></thead><tbody>${cs.map(x=>`<tr${x.r.dia===T?' style="font-weight:700"':''}><td>${WD[x.d.getDay()]} ${dm(x.d)}</td><td>${sname(x.c.s,x.d)}</td><td class="n">${x.c.s!=='F'?x.c.a+'-'+x.c.b:''}</td></tr>`).join('')}</tbody></table></div>`;
+}
+async function histChanges(){
+  if(!isMgr)return;
+  const {data,error}=await sb.from('escala_alteracoes').select('feito_em,feito_por,funcionario_id,dia,antes,depois').order('feito_em',{ascending:false}).limit(40);
+  if(error){$('altb').innerHTML=`<tr><td colspan="5" class="err">${esc(error.message)}</td></tr>`;return}
+  $('altb').innerHTML=(data||[]).map(r=>{const e=all.find(x=>x.id===r.funcionario_id),w=new Date(r.feito_em),d=pd(r.dia);
+    return `<tr><td>${dm(w)} ${p2(w.getHours())}:${p2(w.getMinutes())}</td><td>${esc(r.feito_por||'—')}</td><td>${esc(e?e.nome:'#'+r.funcionario_id)}</td><td>${WD[d.getDay()]} ${dm(d)}</td><td>${esc(describe(r.antes,r.dia))} → ${esc(describe(r.depois,r.dia))}</td></tr>`}).join('')||'<tr><td colspan="5">Nenhuma alteração ainda.</td></tr>';
+}
+
+/* ---------- equipe (só gestor) ---------- */
+let armed=null;
+function renderTeam(){
+  const off=all.filter(e=>!e.ativo);
+  $('ta1').innerHTML=emps.map((e,n)=>`<li data-id="${e.id}"><span class="nm">${esc(e.nome)}</span>
+    <button class="btn sm" data-a="up" aria-label="Subir ${esc(e.nome)}"${n===0?' disabled':''}>↑</button>
+    <button class="btn sm" data-a="down" aria-label="Descer ${esc(e.nome)}"${n===emps.length-1?' disabled':''}>↓</button>
+    <button class="btn sm" data-a="ren">Renomear</button>
+    <button class="btn sm warn" data-a="off">${armed===e.id?'Confirmar: tirar da escala':'Tirar da escala'}</button></li>`).join('')||'<li>Ninguém na escala.</li>';
+  $('ina').hidden=!off.length;
+  $('ta2').innerHTML=off.map(e=>`<li class="off" data-id="${e.id}"><span class="nm">${esc(e.nome)}</span><button class="btn sm" data-a="on">Voltar à escala</button></li>`).join('');
+}
+async function saveEmp(id,patch,msg){
+  const {error}=await sb.from('escala_funcionarios').update(patch).eq('id',id);
+  if(error){toast(/duplicate|unique/i.test(error.message)?'Já existe alguém com esse nome.':'Não foi salvo: '+error.message,false);return false}
+  await loadEmps();renderTeam();render();if(msg)toast(msg,false);return true;
+}
+$('nf').addEventListener('submit',async e=>{e.preventDefault();if(!isMgr)return;
+  const nome=$('nn').value.trim().replace(/\s+/g,' ');if(!nome)return;
+  if(all.some(x=>x.nome.toLowerCase()===nome.toLowerCase())){toast('Já existe alguém com esse nome.',false);return}
+  $('nb').disabled=true;
+  const ordem=all.reduce((m,x)=>Math.max(m,x.ordem),0)+1;
+  const {error}=await sb.from('escala_funcionarios').insert({nome,ordem,ativo:true});
+  $('nb').disabled=false;
+  if(error){toast(/duplicate|unique/i.test(error.message)?'Já existe alguém com esse nome.':'Não foi salvo: '+error.message,false);return}
+  $('nn').value='';await loadEmps();renderTeam();await loadWeek(true);toast(`${nome} entrou na escala.`,false)});
+$('vE').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-a]');if(!b||!isMgr)return;
+  const li=b.closest('li'),id=+li.dataset.id,emp=all.find(x=>x.id===id),a=b.dataset.a;if(!emp)return;
+  if(a!=='off')armed=null;
+  if(a==='off'){if(armed!==id){armed=id;renderTeam();return}armed=null;await saveEmp(id,{ativo:false},`${emp.nome} saiu da escala. O histórico continua guardado.`)}
+  if(a==='on'){const ordem=all.reduce((m,x)=>Math.max(m,x.ordem),0)+1;await saveEmp(id,{ativo:true,ordem},`${emp.nome} voltou à escala.`);await loadWeek(true)}
+  if(a==='up'||a==='down'){const n=emps.indexOf(emp),o=emps[a==='up'?n-1:n+1];if(!o)return;
+    const list=emps.slice();list.splice(n,1);list.splice(a==='up'?n-1:n+1,0,emp);
+    for(let k=0;k<list.length;k++){if(list[k].ordem!==k+1){const {error}=await sb.from('escala_funcionarios').update({ordem:k+1}).eq('id',list[k].id);if(error){toast('Não foi salvo: '+error.message,false);break}}}
+    await loadEmps();renderTeam();render()}
+  if(a==='ren'){li.innerHTML=`<input type="text" value="${esc(emp.nome)}" maxlength="60" aria-label="Novo nome"><button class="btn sm pri" data-a="rok">Salvar</button><button class="btn sm" data-a="rno">Cancelar</button>`;li.querySelector('input').focus()}
+  if(a==='rno')renderTeam();
+  if(a==='rok'){const nome=li.querySelector('input').value.trim().replace(/\s+/g,' ');if(!nome||nome===emp.nome){renderTeam();return}
+    if(all.some(x=>x.id!==id&&x.nome.toLowerCase()===nome.toLowerCase())){toast('Já existe alguém com esse nome.',false);return}
+    await saveEmp(id,{nome},`${emp.nome} agora se chama ${nome}.`)}
+});
+
+/* ---------- login ---------- */
+async function refreshUser(session){
+  user=session?.user||null;isMgr=false;
+  if(user){const {data}=await sb.from('escala_gestores').select('user_id').eq('user_id',user.id).maybeSingle();isMgr=!!data}
+  render();if(tab==='H')histChanges();if(tab==='E')renderTeam();
+}
+
+/* ---------- eventos ---------- */
+let tab='W';
+function setTab(t){if(t==='E'&&!isMgr)t='W';tab=t;['W','H','E'].forEach(x=>{$('tab'+x).setAttribute('aria-selected',String(x===t));$('v'+x).hidden=x!==t});
+  if(t==='H'){histDay();histPerson();histChanges()}if(t==='E')renderTeam()}
+$('tabW').addEventListener('click',()=>setTab('W'));$('tabH').addEventListener('click',()=>setTab('H'));$('tabE').addEventListener('click',()=>setTab('E'));
+$('prev').addEventListener('click',()=>{if(ws>ANCHOR){ws=add(ws,-7);loadWeek()}});
+$('next').addEventListener('click',()=>{ws=add(ws,7);loadWeek()});
+$('hoje').addEventListener('click',()=>{const w=weekOf(today());ws=w<ANCHOR?ANCHOR:w;loadWeek()});
+$('ver').addEventListener('change',()=>{ver=$('ver').value;try{localStorage.setItem('escala.ver',ver)}catch(e){}if(ver)$('hp').value=ver;render()});
+$('bd').addEventListener('click',e=>{const b=e.target.closest('button.cell');if(b&&isMgr)openP(+b.dataset.i,+b.dataset.k)});
+$('empty').addEventListener('click',e=>{if(!isMgr)return;if(e.target.id==='bPrev')buildWeek('prev');if(e.target.id==='bDef')buildWeek('def')});
+$('po').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b||!cur)return;const s=b.dataset.s,d=add(ws,cur.k);
+  if(s!==cur.s&&s!=='F'){const c=C(emps[cur.i].id,cur.k),keep=cur.orig===s&&c?[c.a,c.b]:dflt(s,d);cur.a=keep[0];cur.b=keep[1]}
+  cur.s=s;drawPick();$('po').querySelector('.cur')?.focus()});
+['ta','tb'].forEach(id=>$(id).addEventListener('input',()=>{if(!cur)return;cur[id==='ta'?'a':'b']=$(id).value;if(cur.a&&cur.b){const k=$('all').checked;drawPick();$('all').checked=k}}));
+$('ok').addEventListener('click',savePick);$('cn').addEventListener('click',closeP);
+$('sh').addEventListener('click',e=>{if(e.target===$('sh'))closeP()});
+$('undo').addEventListener('click',undo);$('tu').addEventListener('click',undo);
+$('me').addEventListener('click',async e=>{
+  if(e.target.id==='in'){$('lge').hidden=true;openSheet('lg');$('lgm').focus()}
+  if(e.target.id==='out'){await sb.auth.signOut();undoS=[];toast('Você saiu.',false)}});
+$('lgc').addEventListener('click',()=>closeSheet('lg'));
+$('lg').addEventListener('click',e=>{if(e.target===$('lg'))closeSheet('lg')});
+$('lgf').addEventListener('submit',async e=>{e.preventDefault();$('lgs').disabled=true;$('lge').hidden=true;
+  const {data,error}=await sb.auth.signInWithPassword({email:$('lgm').value.trim(),password:$('lgp').value});
+  $('lgs').disabled=false;
+  if(error){$('lge').textContent=/invalid/i.test(error.message)?'E-mail ou senha incorretos.':error.message;$('lge').hidden=false;return}
+  $('lgp').value='';closeSheet('lg');await refreshUser(data.session);toast(isMgr?'Entrou como gestor.':'Esta conta não está cadastrada como gestor.',false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(cur)closeP();closeSheet('lg')}if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!cur&&isMgr&&!/INPUT|SELECT/.test(document.activeElement?.tagName||'')){e.preventDefault();undo()}});
+$('hd1').addEventListener('change',histDay);$('hp').addEventListener('change',histPerson);$('hm').addEventListener('change',histPerson);
+$('copy').addEventListener('click',async()=>{
+  const days=[0,1,2,3,4,5,6].map(k=>add(ws,k));
+  const t=`ESCALA ${dm(days[0])} a ${dm(days[6])}\nSeg a Sáb: Manhã 06:00-15:24 · Tarde 14:00-23:24 · Noite 22:00-06:24\nDomingo (12h): Dia 06:00-18:00 · Noite 18:00-06:00\n\n`+
+    emps.map((e,i)=>{const r=row(i);return `${e.nome}${work(r)>MIN?` (${work(r)} dias)`:''}\n`+r.map((c,k)=>`  ${WD[days[k].getDay()]} ${dm(days[k])}: ${!c?'—':c.s==='F'?'Folga':`${sname(c.s,days[k])} ${c.a}-${c.b}`}`).join('\n')}).join('\n\n');
+  try{await navigator.clipboard.writeText(t);toast('Escala copiada. Cole no WhatsApp ou e-mail.',false)}catch(e){toast('Não foi possível copiar neste navegador.',false)}
+});
+
+/* ---------- início ---------- */
+(async()=>{
+  const T=today(),w=weekOf(T);ws=w<ANCHOR?ANCHOR:w;
+  $('hd1').value=iso(T<ANCHOR?ANCHOR:T);$('hm').value=iso(T<ANCHOR?ANCHOR:T).slice(0,7);
+  if(!CLOUD_CONFIG.url||!CLOUD_CONFIG.key||!window.supabase){
+    $('app').hidden=true;$('setup').hidden=false;
+    $('setup').innerHTML=!window.supabase?'Não foi possível carregar a biblioteca do Supabase. Verifique a internet e recarregue a página.':'<b>Falta configurar o Supabase.</b> Preencha a Project URL e a Publishable key em <code>CLOUD_CONFIG</code>, no início do script deste arquivo.';return}
+  sb=window.supabase.createClient(CLOUD_CONFIG.url.replace(/\/+$/,''),CLOUD_CONFIG.key);
+  try{await loadEmps()}catch(e){$('app').hidden=true;$('setup').hidden=false;$('setup').textContent='Não foi possível ler os funcionários. Confira se o supabase-setup.sql foi executado. Erro: '+(e.message||e);return}
+  const {data:{session}}=await sb.auth.getSession();await refreshUser(session);
+  sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'||ev==='TOKEN_REFRESHED')refreshUser(s)});
+  await loadWeek();
+  // atualização ao vivo quando o gestor altera algo
+  sb.channel('escala').on('postgres_changes',{event:'*',schema:'public',table:'escala_plantoes'},()=>{clearTimeout(rtT);rtT=setTimeout(()=>{if(!cur)loadWeek(true)},900)}).subscribe();
+  // vira o dia: ao voltar para a página, atualiza a data de hoje
+  let lastDay=iso(today());
+  setInterval(()=>{if(iso(today())!==lastDay){lastDay=iso(today());render()}},60000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!cur)loadWeek(true)});
+})();
+}
+</script>
+</body>
+</html>
