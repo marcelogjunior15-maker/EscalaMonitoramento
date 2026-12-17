@@ -15,9 +15,11 @@ Site da escala semanal. Os colaboradores abrem o link e veem a escala sem login,
 - **Semana de segunda a domingo:** a contagem do 5x2 vale nesse intervalo. Uma linha mais escura separa as semanas.
 - **Almoço:** os turnos de segunda a sábado têm 9h24 com 1h de almoço (8h24 trabalhadas). Cada colaborador tem um almoço padrão, e o gestor pode mudar o almoço de um dia ou marcar "Definir esse horário de almoço para esse colaborador". O domingo (plantão de 12h) não tem almoço.
 - **Ver escala de:** cada colaborador escolhe o próprio nome e vê a lista dos seus próximos dias. A escolha fica guardada no celular.
-- **Gestor:** toca num dia para trocar o turno, o horário e o almoço. Recebe avisos de 6 ou 7 dias na semana, descanso menor que 11h, horário sem ninguém e almoço que deixa menos de 2 pessoas trabalhando.
-- **Preencher próximos dias:** completa só os dias em branco, repetindo a semana anterior ou usando a escala padrão.
-- **Equipe:** só o gestor adiciona, renomeia, reordena, define o almoço padrão ou tira colaboradores da escala.
+- **Gestor:** toca num dia para trocar o turno, o horário e o almoço. Nada é travado: dá para colocar quantos dias quiser. O site só avisa quem ficou com menos de 5 ou mais de 5 dias na semana, descanso menor que 11h, horário sem ninguém e almoço que deixa menos de 2 pessoas trabalhando.
+- **Replicar na semana:** ao editar um dia, "Salvar e replicar só o horário" copia a entrada e a saída para os outros dias do mesmo turno naquela semana; "Salvar e replicar turno e horário" muda todos os dias de trabalho da semana. Folgas e domingo não mudam.
+- **Entrada e saída automáticas:** ao digitar a entrada, a saída aparece sozinha (9h24 depois; 12h no domingo), e vice-versa.
+- **Preencher próximos dias:** completa só os dias em branco. Quem trabalha ou folga em cada dia segue a semana anterior; o turno e o horário vêm do padrão de cada pessoa.
+- **Equipe:** só o gestor adiciona, renomeia, reordena ou tira colaboradores da escala, e define o padrão de cada um: turno, entrada, saída e almoço. O botão "Aplicar o padrão nos dias já planejados" atualiza os dias de trabalho de hoje em diante.
 - **Histórico:** quem trabalhou em qualquer dia e todos os dias de uma pessoa num mês, com as horas trabalhadas. O gestor também vê as últimas alterações.
 
 ## Configurar o Supabase (uma vez)
@@ -51,7 +53,7 @@ Os colaboradores não veem essa aba e o banco recusa qualquer alteração que n�
 
 ## Atualizar uma versão que já está no ar
 
-1. **Supabase (só quando vier um arquivo `supabase-atualizacao-*.sql`):** SQL Editor → New query → cole o arquivo → Run. Faça isso **antes** de subir o site novo.
+1. **Supabase (só quando vier um arquivo `supabase-atualizacao-*.sql`, como o `supabase-atualizacao-padrao.sql`):** SQL Editor → New query → cole o arquivo → Run. Faça isso **antes** de subir o site novo.
 2. **Copie a URL e a chave** do `index.html` que já está no GitHub (as duas linhas de `CLOUD_CONFIG`) para o `index.html` novo.
 3. **GitHub:** no repositório, **Add file → Upload files** → arraste os arquivos novos → **Commit changes**. Os arquivos com o mesmo nome são substituídos.
 4. Espere 1 ou 2 minutos e recarregue o site. No celular, se ainda aparecer a versão antiga, feche a aba e abra de novo.

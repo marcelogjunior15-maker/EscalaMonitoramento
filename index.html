@@ -95,6 +95,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .sum{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0;font-size:14px}
 .sum b{font:600 24px/1 "Source Serif 4",serif;display:block}
 .msg{padding:14px;background:var(--panel);font-size:15px}
+/* barra de erro fixa no topo da escala (substitui as mensagens que subiam embaixo) */
+.errbar{display:flex;gap:10px;align-items:center;padding:10px 12px;margin:0 0 12px;background:var(--red);color:#fff;font-size:14px;font-weight:600}
+.errbar span{flex:1}
+.errbar button{background:none;border:1px solid #fff;color:#fff;font:600 13px Inter,sans-serif;min-height:34px;padding:0 10px;cursor:pointer}
 .toast{position:fixed;left:50%;bottom:16px;transform:translate(-50%,160%);width:min(560px,calc(100% - 24px));background:var(--ink);color:var(--bg);padding:12px 14px;display:flex;gap:12px;align-items:center;transition:transform .25s;z-index:40;font-size:14px}
 .toast.on{transform:translate(-50%,0)}
 .toast button{margin-left:auto;flex:none;background:none;border:1px solid currentColor;color:inherit;font:600 14px Inter;min-height:36px;padding:0 12px;cursor:pointer}
@@ -145,6 +149,20 @@ input[type=text]{font:500 16px Inter,sans-serif;min-height:44px;padding:0 10px;b
 .nav b small{display:block;font:500 13px Inter,sans-serif;color:var(--mute)}
 .nav .btn{min-width:48px;font-size:20px;padding:0}
 @media(max-width:600px){.grid th.nm{width:104px}.grid{min-width:804px}}
+.rep{display:grid;gap:8px;margin-top:14px}
+.rep .btn{width:100%;text-align:left}
+.rep p{margin:0;font-size:13px;color:var(--mute)}
+.team li.emp{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px}
+.team .hd{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.team .hd .nm{flex:1 1 140px;font-size:16px}
+.team .pd{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;align-items:end}
+.team .pd label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:var(--mute)}
+.team .pd select,.team .pd input{min-height:40px;font-size:15px;width:100%}
+.team .ac{display:flex;flex-wrap:wrap;gap:8px}
+.team .ok{font-size:13px;color:var(--mute)}
+.newf{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;align-items:end;max-width:760px}
+.newf label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:var(--mute)}
+.newf input,.newf select{min-height:44px;font-size:16px;width:100%;max-width:none}
 .scrollhint{font-size:13px;color:var(--mute);margin:0 0 8px}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}.cell.flash{animation:none}}
 </style>
@@ -161,6 +179,7 @@ input[type=text]{font:500 16px Inter,sans-serif;min-height:44px;padding:0 10px;b
   <div class="msg" id="setup" hidden></div>
 
   <div id="app">
+    <div class="errbar" id="err" role="alert" hidden><span id="errt"></span><button id="errx">Fechar</button></div>
     <div class="tabs" role="tablist">
       <button role="tab" id="tabW" aria-selected="true">Escala</button>
       <button role="tab" id="tabH" aria-selected="false">Histórico</button>
@@ -229,12 +248,15 @@ input[type=text]{font:500 16px Inter,sans-serif;min-height:44px;padding:0 10px;b
 
     <section id="vE" hidden>
       <h3>Novo colaborador</h3>
-      <form class="row" id="nf">
-        <input type="text" id="nn" placeholder="Nome" aria-label="Nome do novo colaborador" maxlength="60" required>
-        <label class="sel">Almoço <input type="time" id="na" value="12:00" required></label>
+      <form class="newf" id="nf">
+        <label>Nome<input type="text" id="nn" maxlength="60" required></label>
+        <label>Turno<select id="nt"><option value="M">Manhã</option><option value="T">Tarde</option><option value="N">Noite</option></select></label>
+        <label>Entrada<input type="time" id="ne" value="06:00" required></label>
+        <label>Saída<input type="time" id="ns" value="15:24" required></label>
+        <label>Almoço<input type="time" id="na" value="12:00"></label>
         <button class="btn pri" id="nb">Adicionar</button>
       </form>
-      <p class="note">Quem entra aparece no fim da escala, com os dias em branco. Use "Preencher próximos dias" ou toque nos dias dele.</p>
+      <p class="note">O padrão de cada pessoa (turno, entrada, saída e almoço) é usado no "Preencher próximos dias" e como horário sugerido ao editar um dia. Ao mudar a entrada, a saída se ajusta sozinha (9h24 de turno), e vice-versa.</p>
       <h2>Na escala</h2>
       <ul class="team" id="ta1"></ul>
       <div id="ina" hidden>
@@ -256,14 +278,18 @@ input[type=text]{font:500 16px Inter,sans-serif;min-height:44px;padding:0 10px;b
       <label>Saída<input type="time" id="tb" step="60"></label>
       <p class="dur" id="du"></p>
     </div>
-    <label class="all" id="allw"><input type="checkbox" id="all"><span id="allt"></span></label>
-    <div class="lunch" id="lw">
+        <div class="lunch" id="lw">
       <label>Almoço (1h)<input type="time" id="tl" step="60"></label>
       <span class="hint" id="tlp"></span>
       <p class="hint" id="tlh"></p>
     </div>
     <label class="all" id="lallw"><input type="checkbox" id="lall"><span id="lallt"></span></label>
-    <div class="acts"><button class="btn" id="cn">Cancelar</button><button class="btn pri" id="ok">Salvar</button></div>
+    <div class="acts"><button class="btn" id="cn">Cancelar</button><button class="btn pri" id="ok">Salvar só este dia</button></div>
+    <div class="rep" id="repw">
+      <button class="btn" id="repT"></button>
+      <button class="btn" id="repS"></button>
+      <p id="repp"></p>
+    </div>
   </div>
 </div>
 
@@ -278,7 +304,6 @@ input[type=text]{font:500 16px Inter,sans-serif;min-height:44px;padding:0 10px;b
   </form>
 </div>
 
-<div class="toast" id="tt" role="status"><span id="tm"></span><button id="tu">Desfazer</button></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
@@ -312,12 +337,16 @@ const tmin=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
 const hh=m=>{m=((m%1440)+1440)%1440;return p2(Math.floor(m/60))+':'+p2(m%60)};
 const dh=m=>Math.floor(m/60)+'h'+(m%60?p2(m%60):'');
 const dur=c=>{let x=tmin(c.b)-tmin(c.a);if(x<=0)x+=1440;return x};
-const isCus=(c,d)=>c&&c.s!=='F'&&(c.a!==dflt(c.s,d)[0]||c.b!==dflt(c.s,d)[1]);
+const isCus=(c,d,e)=>{if(!c||c.s==='F')return false;const p=pdef(e,c.s,d);return c.a!==p[0]||c.b!==p[1]};
 const same=(x,y)=>(!x&&!y)||(x&&y&&x.s===y.s&&(x.s==='F'||(x.a===y.a&&x.b===y.b&&(x.l||null)===(y.l||null))));
 // escala padrão por nome (índices de segunda=0 a domingo=6)
 const PLAN={Marcelo:['M',[2,3],'M'],Jennifer:['M',[0,6]],Marcos:['M',[5,6]],Rayssa:['M',[1,6]],Gabriela:['M',[4,6]],Monique:['M',[3,6]],
   Maria:['T',[0,6]],Jonathan:['T',[5,6]],Jefferson:['N',[1,2],'N']};
 const planOf=n=>PLAN[n]||['M',[5,6]];
+const SPAN=d=>isSun(d)?720:564;   // duração padrão do turno: 9h24 de segunda a sábado, 12h no domingo
+const SHIFT_DEF={M:['06:00','15:24'],T:['14:00','23:24'],N:['22:00','06:24']};
+// horário padrão da pessoa para um turno (no domingo vale o plantão de 12h)
+const pdef=(e,s,d)=>{if(!isSun(d)&&e&&s===e.tp&&e.ea&&e.eb)return [e.ea,e.eb];return dflt(s,d)};
 
 let sb=null,emps=[],all=[],cells=new Map(),isMgr=false,user=null,undoS=[],cur=null,tmr=null,ver='',rtT=null,loading=false,T0=today(),tab='W';
 try{ver=localStorage.getItem('escala.ver')||''}catch(e){}
@@ -339,19 +368,21 @@ const worked=(id,d,c)=>isW(c)?dur(c)-(isSun(d)?0:LUNCH):0;
 const lunchRel=(c,L)=>{if(!L)return null;const r=(tmin(L)-tmin(c.a)+1440)%1440;return r+LUNCH<=dur(c)?r:null};
 const cov=(d,s)=>emps.reduce((a,e)=>a+(C(e.id,d)?.s===s?1:0),0);
 const mainShift=e=>{const c={M:0,T:0,N:0};for(let k=-14;k<=AHEAD+7;k++){const d=add(base(),k),x=C(e.id,d);if(isW(x)&&!isSun(d))c[x.s]++}
-  const best=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];return c[best]?best:planOf(e.nome)[0]};
+  const best=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];return e.tp||(c[best]?best:planOf(e.nome)[0])};
 const fromDb=r=>r.turno==='F'?{s:'F'}:{s:r.turno,a:String(r.entrada).slice(0,5),b:String(r.saida).slice(0,5),l:r.almoco?String(r.almoco).slice(0,5):null};
 const toDb=(id,date,c)=>({funcionario_id:id,dia:date,turno:c.s,entrada:isW(c)?c.a:null,saida:isW(c)?c.b:null,almoco:isW(c)&&c.l?c.l:null});
 const describe=(txt,date)=>{if(!txt)return '—';const p=txt.split(' ');return sname(p[0],pd(date))+(p[1]?' '+p[1]:'')+(p[3]?' · almoço '+p[3]:'')};
 const COLS='funcionario_id,dia,turno,entrada,saida,almoco';
 
-function toast(m,u){$('tm').textContent=m;$('tu').hidden=!u;$('tt').classList.add('on');clearTimeout(tmr);tmr=setTimeout(()=>$('tt').classList.remove('on'),5500)}
+// sem mensagens de confirmação; só erros aparecem, numa barra vermelha no topo
+function fail(m){$('errt').textContent=m;$('err').hidden=false}
 
 /* ---------- dados ---------- */
 async function loadEmps(){
-  const {data,error}=await sb.from('escala_funcionarios').select('id,nome,ordem,ativo,almoco').order('ordem');
+  const {data,error}=await sb.from('escala_funcionarios').select('id,nome,ordem,ativo,almoco,turno_padrao,entrada_padrao,saida_padrao').order('ordem');
   if(error)throw error;
-  all=(data||[]).map(e=>({...e,almoco:e.almoco?String(e.almoco).slice(0,5):null})).sort((a,b)=>a.ordem-b.ordem||a.id-b.id);emps=all.filter(e=>e.ativo);
+  const t5=v=>v?String(v).slice(0,5):null;
+  all=(data||[]).map(e=>({...e,almoco:t5(e.almoco),tp:e.turno_padrao||null,ea:t5(e.entrada_padrao),eb:t5(e.saida_padrao)})).sort((a,b)=>a.ordem-b.ordem||a.id-b.id);emps=all.filter(e=>e.ativo);
   $('ver').innerHTML='<option value="">Todos</option>'+emps.map(e=>`<option value="${e.id}">${esc(e.nome)}</option>`).join('');
   if(!emps.some(e=>String(e.id)===ver))ver='';$('ver').value=ver;
   const hv=$('hp').value;
@@ -369,7 +400,7 @@ async function loadDays(silent){
     const a=add(base(),-14),b=add(END(),7),rows=await loadRange(a,b);
     for(let d=a;d<=b;d=add(d,1))all.forEach(e=>cells.delete(key(e.id,d)));
     rows.forEach(r=>cells.set(key(r.funcionario_id,r.dia),fromDb(r)));
-  }catch(e){toast('Não foi possível carregar a escala: '+(e.message||e),false)}
+  }catch(e){fail('Não foi possível carregar a escala: '+(e.message||e))}
   loading=false;render();
 }
 async function persist(list){
@@ -378,17 +409,17 @@ async function persist(list){
   for(const x of del){const {error}=await sb.from('escala_plantoes').delete().eq('funcionario_id',x.id).eq('dia',x.date);if(error)throw error}
 }
 async function commit(list,msg,fromUndo){
-  if(!list.length){if(msg)toast(msg,false);return}
+  if(!list.length)return;
   const before=list.map(x=>({id:x.id,date:x.date,cell:cells.get(key(x.id,x.date))||null}));
   if(!fromUndo){undoS.push(before);if(undoS.length>40)undoS.shift()}
   list.forEach(x=>x.cell?cells.set(key(x.id,x.date),x.cell):cells.delete(key(x.id,x.date)));
-  render(new Set(list.map(x=>x.id+'-'+x.date)));if(msg)toast(msg,!fromUndo);
+  render(new Set(list.map(x=>x.id+'-'+x.date)));
   try{await persist(list)}catch(e){
     before.forEach(x=>x.cell?cells.set(key(x.id,x.date),x.cell):cells.delete(key(x.id,x.date)));
-    if(!fromUndo)undoS.pop();render();toast('Não foi salvo: '+(e.message||e),false);
+    if(!fromUndo)undoS.pop();render();fail('Não foi salvo: '+(e.message||e));
   }
 }
-function undo(){const b=undoS.pop();if(!b)return;commit(b,'Alteração desfeita.',true)}
+function undo(){const b=undoS.pop();if(!b)return;commit(b,null,true)}
 
 /* ---------- avisos ---------- */
 function timeline(){ // por minuto, de hoje 00:00 até o fim do último dia: escalados e trabalhando (fora do almoço)
@@ -403,9 +434,9 @@ const at=m=>{const d=add(base(),Math.floor(m/1440));return `${WD[d.getDay()]} ${
 function rests(){
   const w=[];emps.forEach((e,i)=>{const D=days();for(let k=-1;k<D.length-1;k++){const d=add(D[0],k),c=C(e.id,d),x=C(e.id,add(d,1));if(!isW(c)||!isW(x))continue;
     const gap=(1440+tmin(x.a))-(tmin(c.a)+dur(c));if(gap<660)w.push({i,d:add(d,1),gap})}});return w}
-function weekAlerts(){ // 6 ou 7 dias de trabalho na semana (segunda a domingo)
+function weekAlerts(){ // mais de 5 ou menos de 5 dias de trabalho na semana (segunda a domingo)
   const out=[],seen=new Set();days().forEach(d=>{const m=iso(monday(d));if(seen.has(m))return;seen.add(m);const wk=weekOf(d);
-    emps.forEach(e=>{const n=wk.filter(x=>isW(C(e.id,x))).length;if(n>=6)out.push({e,n,wk})})});return out}
+    emps.forEach(e=>{const r=wk.map(x=>C(e.id,x)),n=r.filter(isW).length;if(n>=6||(n<MIN&&r.every(Boolean)))out.push({e,n,wk})})});return out}
 
 /* ---------- desenho ---------- */
 function cellHtml(e,i,d,c,cls,tag){
@@ -432,7 +463,7 @@ function render(fl){
   const R=isMgr?rests():[],rk=new Set(R.map(x=>x.i+'-'+iso(x.d)));
   $('bd').innerHTML=loading?`<tr><td colspan="${V.length+1}" style="padding:24px;color:var(--mute);text-align:left">Carregando…</td></tr>`:shown.map(e=>{const i=emps.indexOf(e),tag=isMgr?'button':'div';
     return `<tr><th class="nm" scope="row"><span class="who">${esc(e.nome)}<small>${e.almoco?'Almoço '+e.almoco:'Sem almoço padrão'}</small></span></th>`+
-    V.map(d=>{const c=C(e.id,d),cls=`${d<T0?' past':''}${rk.has(i+'-'+iso(d))?' warn':''}${isCus(c,d)?' cus':''}${fl&&fl.has(e.id+'-'+iso(d))?' flash':''}`;
+    V.map(d=>{const c=C(e.id,d),cls=`${d<T0?' past':''}${rk.has(i+'-'+iso(d))?' warn':''}${isCus(c,d,e)?' cus':''}${fl&&fl.has(e.id+'-'+iso(d))?' flash':''}`;
       return `<td class="${iso(d)===T?'hoje':''}${d.getDay()===1?' ws':''}">${cellHtml(e,i,d,c,cls,tag)}</td>`}).join('')+'</tr>'}).join('');
   // lista pessoal
   $('mine').hidden=!ver||loading||!any;
@@ -448,6 +479,8 @@ function render(fl){
     const sev=WA.filter(x=>x.n===7),six=WA.filter(x=>x.n===6),wl=x=>`${esc(x.e.nome)} (semana ${dm(x.wk[0])} a ${dm(x.wk[6])})`;
     if(sev.length)A.push('<p><b>Sem folga na semana (7 dias):</b> '+sev.map(wl).join(', ')+'. A CLT exige pelo menos 24h seguidas de descanso por semana.</p>');
     if(six.length)A.push('<p><b>6 dias de trabalho na semana:</b> '+six.map(wl).join(', ')+'. Fora do 5x2 — confira hora extra e descanso semanal.</p>');
+    const few=WA.filter(x=>x.n<MIN);
+    if(few.length)A.push('<p><b>Menos de 5 dias de trabalho na semana:</b> '+few.map(x=>`${esc(x.e.nome)} com ${x.n} dia${x.n===1?'':'s'} (semana ${dm(x.wk[0])} a ${dm(x.wk[6])})`).join(', ')+'.</p>');
     if(R.length)A.push('<p><b>Descanso curto entre plantões</b> (menos de 11h, ponto vermelho): '+R.slice(0,8).map(x=>`${esc(emps[x.i].nome)} — ${WD[x.d.getDay()]} ${dm(x.d)} (${x.gap<0?'plantões se sobrepõem':dh(x.gap)})`).join('; ')+(R.length>8?` e mais ${R.length-8}`:'')+'.</p>');
     $('al').innerHTML=A.join('');
     $('chd').innerHTML='<th class="nm" scope="col">Turno</th>'+V.map(d=>`<th scope="col" class="${iso(d)===T?'hoje':''}${d.getDay()===1?' ws':''}">${WD[d.getDay()]}<small>${dm(d)}</small></th>`).join('');
@@ -459,31 +492,28 @@ function render(fl){
 
 /* ---------- edição (gestor) ---------- */
 function setCell(i,d,cell,opt){
-  const e=emps[i],mod=new Map(),G=x=>mod.has(iso(x))?mod.get(iso(x)):C(e.id,x),old=C(e.id,d)||{s:'F'};
+  const e=emps[i],mod=new Map(),G=x=>mod.has(iso(x))?mod.get(iso(x)):C(e.id,x);
   mod.set(iso(d),cell);
-  let msg=`${e.nome}: ${WDL[d.getDay()]} ${dm(d)} → ${sname(cell.s,d)}${isW(cell)?' '+cell.a+'-'+cell.b:''}.`;
-  if(opt.allTimes&&isW(cell)&&!isSun(d)){let n=0;days().forEach(x=>{const c=G(x);if(iso(x)!==iso(d)&&!isSun(x)&&c&&c.s===cell.s&&(c.a!==cell.a||c.b!==cell.b)){mod.set(iso(x),{...c,a:cell.a,b:cell.b});n++}});
-    if(n)msg=msg.slice(0,-1)+` (e mais ${n} dia${n>1?'s':''}).`}
-  const wk=weekOf(d),r=wk.map(G),complete=r.every(Boolean),n=r.filter(isW).length;
-  if(complete&&!isW(old)&&isW(cell)&&n===7)msg=`Atenção: ${e.nome} ficou sem folga — 7 dias de trabalho na semana de ${dm(wk[0])} a ${dm(wk[6])}.`;
-  else if(complete&&!isW(old)&&isW(cell)&&n===6)msg=`Atenção: ${e.nome} ficou com 6 dias de trabalho na semana de ${dm(wk[0])} a ${dm(wk[6])}.`;
-  else if(complete&&n<MIN&&!isW(cell)){
-    let sv=isW(old)?old.s:mainShift(e),best=null,sc=-1e9;
-    wk.forEach(x=>{const c=G(x);if(iso(x)===iso(d)||isW(c)||x<base()||x>END())return;let s0=sv;if(isSun(x)&&s0==='T')s0='M';
-      let s=-cov(x,s0);if(Math.abs((x-d)/864e5)>1.5)s+=10;if(s>sc){sc=s;best=x}});
-    if(best){if(isSun(best)&&sv==='T')sv='M';const keep=isW(old)&&old.s===sv&&isSun(best)===isSun(d);
-      mod.set(iso(best),keep?{...old}:mk(sv,best));msg+=` ${WDL[best.getDay()]} ${dm(best)} voltou a ser ${sname(sv,best).toLowerCase()} para manter 5 dias.`}
-  }
+  // replicar na semana (segunda a domingo): só os dias em que a pessoa já trabalha; folgas e domingo ficam como estão
+  if(opt.rep&&isW(cell)&&!isSun(d))weekOf(d).forEach(x=>{const c=G(x);if(iso(x)===iso(d)||isSun(x)||!isW(c))return;
+    if(opt.rep==='time'&&c.s===cell.s)mod.set(iso(x),{...c,a:cell.a,b:cell.b});
+    if(opt.rep==='shift')mod.set(iso(x),{s:cell.s,a:cell.a,b:cell.b,l:c.l||null})});
   const list=[...mod].map(([date,c])=>({id:e.id,date,cell:c})).filter(x=>!same(x.cell,C(e.id,x.date)));
-  commit(list,list.length?msg:null);
+  commit(list,null);
 }
+// dias da semana que o "Replicar" alteraria
+function repTargets(e,d,s,mode){return weekOf(d).filter(x=>{const c=C(e.id,x);return iso(x)!==iso(d)&&!isSun(x)&&isW(c)&&(mode==='shift'||c.s===s)})}
 async function fill(){
+  // quem trabalha ou folga em cada dia: igual à semana anterior (ou à escala inicial, se não houver);
+  // turno e horário: o padrão de cada pessoa (aba Equipe). Domingo: plantão de 12h.
   const list=[],tmp=new Map(),G=(id,x)=>tmp.has(key(id,x))?tmp.get(key(id,x)):C(id,x);
-  days().forEach(d=>emps.forEach(e=>{if(G(e.id,d))return;const p=G(e.id,add(d,-7));let c;
-    if(p)c={...p};else{const pl=planOf(e.nome),wd=(d.getDay()+6)%7;c=pl[1].includes(wd)?mk('F',d):mk(isSun(d)?(pl[2]||'M'):pl[0],d)}
-    if(isSun(d)&&c.s==='T')c=mk('M',d);if(isSun(d)&&isW(c))c.l=null;
+  days().forEach(d=>emps.forEach(e=>{if(G(e.id,d))return;const p=G(e.id,add(d,-7)),pl=planOf(e.nome),tp=e.tp||pl[0],wd=(d.getDay()+6)%7;let c;
+    const works=p?isW(p):!pl[1].includes(wd);
+    if(!works)c=mk('F',d);
+    else if(isSun(d)){let s0=p&&isW(p)?p.s:(pl[2]||tp);if(s0==='T')s0='M';c=mk(s0,d)}
+    else{const t=pdef(e,tp,d);c={s:tp,a:t[0],b:t[1],l:null}}
     tmp.set(key(e.id,d),c);list.push({id:e.id,date:iso(d),cell:c})}));
-  commit(list,`${list.length} dias preenchidos. Confira e ajuste o que precisar.`);
+  commit(list,null);
 }
 
 function openSheet(id){$(id).classList.add('on');$(id).setAttribute('aria-hidden','false')}
@@ -499,39 +529,45 @@ function lunchHint(){
 }
 function drawPick(){
   const {i,s,a,b,d}=cur,e=emps[i];
-  $('po').innerHTML=[...shifts(d),'F'].map(x=>`<button class="opt c${x}${s===x?' cur':''}" data-s="${x}">${sname(x,d)}${x!=='F'?`<small>${dflt(x,d)[0]}-${dflt(x,d)[1]}</small>`:''}</button>`).join('');
-  $('tms').hidden=s==='F';$('allw').hidden=s==='F'||isSun(d);
+  $('po').innerHTML=[...shifts(d),'F'].map(x=>`<button class="opt c${x}${s===x?' cur':''}" data-s="${x}">${sname(x,d)}${x!=='F'?`<small>${pdef(e,x,d)[0]}-${pdef(e,x,d)[1]}</small>`:''}</button>`).join('');
+  $('tms').hidden=s==='F';
   $('lw').hidden=s==='F'||isSun(d);$('lallw').hidden=s==='F'||isSun(d);
-  if(s!=='F'){$('ta').value=a;$('tb').value=b;$('du').textContent=`Plantão de ${dh(dur({a,b}))}`+(isSun(d)?' · domingo sem almoço':'')+(isCus({s,a,b},d)?' · horário diferente do padrão':'');
-    $('allt').textContent=`Usar este horário em todos os dias de ${e.nome} no turno da ${sname(s,d).toLowerCase()} (até ${dm(END())})`;
+  if(s!=='F'){$('ta').value=a;$('tb').value=b;$('du').textContent=`Plantão de ${dh(dur({a,b}))}`+(isSun(d)?' · domingo sem almoço':'')+(isCus({s,a,b},d,e)?' · diferente do padrão de '+e.nome:'');
     $('lallt').textContent=`Definir esse horário de almoço para ${e.nome}`}
+  // botões de replicar na semana
+  const wk=weekOf(d),nT=s!=='F'?repTargets(e,d,s,'time').length:0,nS=s!=='F'?repTargets(e,d,s,'shift').length:0;
+  $('repw').hidden=s==='F'||isSun(d);
+  $('repT').textContent=`Salvar e replicar só o horário na semana (${nT} dia${nT===1?'':'s'})`;
+  $('repS').textContent=`Salvar e replicar turno e horário na semana (${nS} dia${nS===1?'':'s'})`;
+  $('repT').disabled=!nT;$('repS').disabled=!nS;
+  $('repp').textContent=`Semana de ${dm(wk[0])} a ${dm(wk[6])}. "Só o horário" muda os dias de ${sname(s,d).toLowerCase()}; "turno e horário" muda todos os dias de trabalho. Folgas e domingo não mudam.`;
   lunchHint();
 }
 function openP(i,date){
-  const e=emps[i],d=pd(date),c=C(e.id,d),s=c?c.s:'F',base=isW(c)?[c.a,c.b]:dflt(isSun(d)?'M':mainShift(e),d);
+  const e=emps[i],d=pd(date),c=C(e.id,d),s=c?c.s:'F',base=isW(c)?[c.a,c.b]:pdef(e,isSun(d)?'M':mainShift(e),d);
   cur={i,d,s,a:base[0],b:base[1],orig:c?c.s:null};
   $('pt').textContent=`${e.nome} · ${WDL[d.getDay()]} ${dm(d)}`;
   const wk=weekOf(d),n=wk.filter(x=>isW(C(e.id,x))).length,h=wk.reduce((t,x)=>t+worked(e.id,x,C(e.id,x)),0);
   $('pp').textContent=`Semana de ${dm(wk[0])} a ${dm(wk[6])}: ${n} dias de trabalho · ${dh(h)} trabalhadas.`;
   $('tl').value=(isW(c)&&c.l)||e.almoco||'';
-  $('all').checked=false;$('lall').checked=false;drawPick();openSheet('sh');$('po').querySelector('.cur')?.focus();
+  $('lall').checked=false;drawPick();openSheet('sh');$('po').querySelector('.cur')?.focus();
 }
 function closeP(){closeSheet('sh');if(cur)document.querySelector(`.cell[data-i="${cur.i}"][data-d="${iso(cur.d)}"]`)?.focus();cur=null}
-async function savePick(){
+async function savePick(rep){
   if(!cur)return;const {i,d,s}=cur,e=emps[i],a=$('ta').value,b=$('tb').value,L=$('tl').value||null;
-  const allT=$('all').checked&&!$('allw').hidden,setDef=$('lall').checked&&!$('lallw').hidden&&L;
+  const setDef=$('lall').checked&&!$('lallw').hidden&&L;
   if(s!=='F'&&(!a||!b)){$('du').textContent='Preencha entrada e saída.';return}
   if(s!=='F'&&a===b){$('du').textContent='Entrada e saída não podem ser iguais.';return}
   closeP();
   if(setDef&&L!==e.almoco){const {error}=await sb.from('escala_funcionarios').update({almoco:L}).eq('id',e.id);
-    if(error){toast('Almoço padrão não foi salvo: '+error.message,false);return}
-    await loadEmps();toast(`Almoço padrão de ${e.nome} agora é ${L}.`,false)}
+    if(error){fail('Almoço padrão não foi salvo: '+error.message);return}
+    await loadEmps()}
   const emp=emps.find(x=>x.id===e.id)||e;
   // guarda o almoço no dia só quando ele é diferente do padrão da pessoa
   const lday=s==='F'||isSun(d)||!L||L===emp.almoco?null:L;
   const next=s==='F'?{s:'F'}:{s,a,b,l:lday},c=C(e.id,d);
-  if(same(c,next)&&!allT){render();return}
-  setCell(emps.indexOf(emp),d,next,{allTimes:allT});
+  if(same(c,next)&&!rep){render();return}
+  setCell(emps.indexOf(emp),d,next,{rep});
 }
 
 /* ---------- histórico ---------- */
@@ -568,49 +604,78 @@ async function histChanges(){
 
 /* ---------- equipe (só gestor) ---------- */
 let armed=null;
+const SN={M:'Manhã',T:'Tarde',N:'Noite'};
+const dupMsg=m=>/duplicate|unique/i.test(m)?'Já existe alguém com esse nome.':'Não foi salvo: '+m;
 function renderTeam(){
   const off=all.filter(e=>!e.ativo);
-  $('ta1').innerHTML=emps.map((e,n)=>`<li data-id="${e.id}"><span class="nm">${esc(e.nome)}</span>
-    <label class="alm">Almoço <input type="time" data-a="alm" value="${esc(e.almoco||'')}" aria-label="Almoço padrão de ${esc(e.nome)}"></label>
-    <button class="btn sm" data-a="up" aria-label="Subir ${esc(e.nome)}"${n===0?' disabled':''}>↑</button>
-    <button class="btn sm" data-a="down" aria-label="Descer ${esc(e.nome)}"${n===emps.length-1?' disabled':''}>↓</button>
-    <button class="btn sm" data-a="ren">Renomear</button>
-    <button class="btn sm warn" data-a="off">${armed===e.id?'Confirmar: tirar da escala':'Tirar da escala'}</button></li>`).join('')||'<li>Ninguém na escala.</li>';
+  $('ta1').innerHTML=emps.map((e,n)=>`<li class="emp" data-id="${e.id}">
+    <div class="hd"><span class="nm">${esc(e.nome)}</span>
+      <button class="btn sm" data-a="up" aria-label="Subir ${esc(e.nome)}"${n===0?' disabled':''}>↑</button>
+      <button class="btn sm" data-a="down" aria-label="Descer ${esc(e.nome)}"${n===emps.length-1?' disabled':''}>↓</button>
+      <button class="btn sm" data-a="ren">Renomear</button>
+      <button class="btn sm warn" data-a="off">${armed===e.id?'Confirmar: tirar da escala':'Tirar da escala'}</button></div>
+    <div class="pd">
+      <label>Turno padrão<select data-f="tp">${['M','T','N'].map(x=>`<option value="${x}"${(e.tp||'M')===x?' selected':''}>${SN[x]}</option>`).join('')}</select></label>
+      <label>Entrada<input type="time" data-f="ea" value="${esc(e.ea||SHIFT_DEF[e.tp||'M'][0])}"></label>
+      <label>Saída<input type="time" data-f="eb" value="${esc(e.eb||SHIFT_DEF[e.tp||'M'][1])}"></label>
+      <label>Almoço<input type="time" data-f="al" value="${esc(e.almoco||'')}"></label>
+    </div>
+    <div class="ac"><button class="btn sm pri" data-a="save">Salvar padrão</button>
+      <button class="btn sm" data-a="apply">Aplicar o padrão nos dias já planejados</button>
+      <span class="ok" data-ok></span></div></li>`).join('')||'<li>Ninguém na escala.</li>';
   $('ina').hidden=!off.length;
   $('ta2').innerHTML=off.map(e=>`<li class="off" data-id="${e.id}"><span class="nm">${esc(e.nome)}</span><button class="btn sm" data-a="on">Voltar à escala</button></li>`).join('');
 }
-async function saveEmp(id,patch,msg){
+async function saveEmp(id,patch){
   const {error}=await sb.from('escala_funcionarios').update(patch).eq('id',id);
-  if(error){toast(/duplicate|unique/i.test(error.message)?'Já existe alguém com esse nome.':'Não foi salvo: '+error.message,false);return false}
-  await loadEmps();renderTeam();render();if(msg)toast(msg,false);return true;
+  if(error){fail(dupMsg(error.message));return false}
+  await loadEmps();renderTeam();render();return true;
 }
+// entrada e saída se completam (9h24); ao trocar o turno, sugere o horário padrão do turno
+function linkTimes(root,sel){
+  root.addEventListener('input',e=>{const t=e.target,box=t.closest(sel);if(!box)return;
+    const ea=box.querySelector('[data-f="ea"],#ne'),eb=box.querySelector('[data-f="eb"],#ns'),tp=box.querySelector('[data-f="tp"],#nt');
+    if(t===ea&&t.value)eb.value=hh(tmin(t.value)+564);
+    if(t===eb&&t.value)ea.value=hh(tmin(t.value)-564)});
+  root.addEventListener('change',e=>{const t=e.target,box=t.closest(sel);if(!box)return;
+    const tp=box.querySelector('[data-f="tp"],#nt');if(t!==tp)return;
+    box.querySelector('[data-f="ea"],#ne').value=SHIFT_DEF[t.value][0];box.querySelector('[data-f="eb"],#ns').value=SHIFT_DEF[t.value][1]});
+}
+linkTimes($('ta1'),'li.emp');linkTimes($('nf'),'#nf');
 $('nf').addEventListener('submit',async e=>{e.preventDefault();if(!isMgr)return;
   const nome=$('nn').value.trim().replace(/\s+/g,' '),almoco=$('na').value||null;if(!nome)return;
-  if(all.some(x=>x.nome.toLowerCase()===nome.toLowerCase())){toast('Já existe alguém com esse nome.',false);return}
+  if(all.some(x=>x.nome.toLowerCase()===nome.toLowerCase())){fail('Já existe alguém com esse nome.');return}
   $('nb').disabled=true;
   const ordem=all.reduce((m,x)=>Math.max(m,x.ordem),0)+1;
-  const {error}=await sb.from('escala_funcionarios').insert({nome,ordem,ativo:true,almoco});
+  const {error}=await sb.from('escala_funcionarios').insert({nome,ordem,ativo:true,almoco,turno_padrao:$('nt').value,entrada_padrao:$('ne').value,saida_padrao:$('ns').value});
   $('nb').disabled=false;
-  if(error){toast(/duplicate|unique/i.test(error.message)?'Já existe alguém com esse nome.':'Não foi salvo: '+error.message,false);return}
-  $('nn').value='';await loadEmps();renderTeam();await loadDays(true);toast(`${nome} entrou na escala.`,false)});
-$('vE').addEventListener('change',async e=>{const inp=e.target.closest('input[data-a="alm"]');if(!inp||!isMgr)return;
-  const id=+inp.closest('li').dataset.id,emp=empById(id),v=inp.value||null;if(!emp||v===emp.almoco)return;
-  await saveEmp(id,{almoco:v},v?`Almoço padrão de ${emp.nome} agora é ${v}.`:`${emp.nome} ficou sem almoço padrão.`)});
+  if(error){fail(dupMsg(error.message));return}
+  $('nn').value='';await loadEmps();renderTeam();await loadDays(true)});
 $('vE').addEventListener('click',async e=>{
   const b=e.target.closest('button[data-a]');if(!b||!isMgr)return;
   const li=b.closest('li'),id=+li.dataset.id,emp=empById(id),a=b.dataset.a;if(!emp)return;
   if(a!=='off')armed=null;
-  if(a==='off'){if(armed!==id){armed=id;renderTeam();return}armed=null;await saveEmp(id,{ativo:false},`${emp.nome} saiu da escala. O histórico continua guardado.`)}
-  if(a==='on'){const ordem=all.reduce((m,x)=>Math.max(m,x.ordem),0)+1;await saveEmp(id,{ativo:true,ordem},`${emp.nome} voltou à escala.`);await loadDays(true)}
+  if(a==='off'){if(armed!==id){armed=id;renderTeam();return}armed=null;await saveEmp(id,{ativo:false})}
+  if(a==='on'){const ordem=all.reduce((m,x)=>Math.max(m,x.ordem),0)+1;await saveEmp(id,{ativo:true,ordem});await loadDays(true)}
   if(a==='up'||a==='down'){const n=emps.indexOf(emp),o=emps[a==='up'?n-1:n+1];if(!o)return;
     const list=emps.slice();list.splice(n,1);list.splice(a==='up'?n-1:n+1,0,emp);
-    for(let k=0;k<list.length;k++){if(list[k].ordem!==k+1){const {error}=await sb.from('escala_funcionarios').update({ordem:k+1}).eq('id',list[k].id);if(error){toast('Não foi salvo: '+error.message,false);break}}}
+    for(let k=0;k<list.length;k++){if(list[k].ordem!==k+1){const {error}=await sb.from('escala_funcionarios').update({ordem:k+1}).eq('id',list[k].id);if(error){fail('Não foi salvo: '+error.message);break}}}
     await loadEmps();renderTeam();render()}
-  if(a==='ren'){li.innerHTML=`<input type="text" value="${esc(emp.nome)}" maxlength="60" aria-label="Novo nome"><button class="btn sm pri" data-a="rok">Salvar</button><button class="btn sm" data-a="rno">Cancelar</button>`;li.querySelector('input').focus()}
+  if(a==='save'){const f=k=>li.querySelector(`[data-f="${k}"]`).value||null;
+    if(!f('ea')||!f('eb')){fail('Preencha entrada e saída do padrão de '+emp.nome+'.');return}
+    if(await saveEmp(id,{turno_padrao:f('tp'),entrada_padrao:f('ea'),saida_padrao:f('eb'),almoco:f('al')})){
+      const ok=$('ta1').querySelector(`li[data-id="${id}"] [data-ok]`);if(ok)ok.textContent='Padrão salvo ✓'}}
+  if(a==='apply'){ // turno e horário padrão em todos os dias de trabalho de hoje em diante (folgas e domingo ficam como estão)
+    const e2=empById(id),from=T0>base()?T0:base(),list=[];if(!e2.ea||!e2.eb){fail('Salve o padrão de '+e2.nome+' antes de aplicar.');return}
+    for(let d=from;d<=END();d=add(d,1)){const c=C(id,d);if(!isW(c)||isSun(d))continue;
+      const n={s:e2.tp||'M',a:e2.ea,b:e2.eb,l:c.l||null};if(!same(n,c))list.push({id,date:iso(d),cell:n})}
+    await commit(list,null);
+    const ok=$('ta1').querySelector(`li[data-id="${id}"] [data-ok]`);if(ok)ok.textContent=list.length?`${list.length} dia${list.length>1?'s':''} atualizado${list.length>1?'s':''} ✓ (dá para desfazer na aba Escala)`:'Os dias planejados já estão no padrão.'}
+  if(a==='ren'){const hd=li.querySelector('.hd');hd.innerHTML=`<input type="text" value="${esc(emp.nome)}" maxlength="60" aria-label="Novo nome"><button class="btn sm pri" data-a="rok">Salvar</button><button class="btn sm" data-a="rno">Cancelar</button>`;hd.querySelector('input').focus()}
   if(a==='rno')renderTeam();
-  if(a==='rok'){const nome=li.querySelector('input').value.trim().replace(/\s+/g,' ');if(!nome||nome===emp.nome){renderTeam();return}
-    if(all.some(x=>x.id!==id&&x.nome.toLowerCase()===nome.toLowerCase())){toast('Já existe alguém com esse nome.',false);return}
-    await saveEmp(id,{nome},`${emp.nome} agora se chama ${nome}`)}
+  if(a==='rok'){const nome=li.querySelector('.hd input').value.trim().replace(/\s+/g,' ');if(!nome||nome===emp.nome){renderTeam();return}
+    if(all.some(x=>x.id!==id&&x.nome.toLowerCase()===nome.toLowerCase())){fail('Já existe alguém com esse nome.');return}
+    await saveEmp(id,{nome})}
 });
 
 /* ---------- login ---------- */
@@ -631,30 +696,34 @@ $('prev').addEventListener('click',()=>{if(off>0){off-=7;render()}});
 $('next').addEventListener('click',()=>{if(off+7<days().length){off+=7;render()}});
 $('hoje').addEventListener('click',()=>{off=0;render()});
 $('po').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b||!cur)return;const s=b.dataset.s;
-  if(s!==cur.s&&s!=='F'){const c=C(emps[cur.i].id,cur.d),keep=cur.orig===s&&isW(c)?[c.a,c.b]:dflt(s,cur.d);cur.a=keep[0];cur.b=keep[1]}
+  if(s!==cur.s&&s!=='F'){const c=C(emps[cur.i].id,cur.d),keep=cur.orig===s&&isW(c)?[c.a,c.b]:pdef(emps[cur.i],s,cur.d);cur.a=keep[0];cur.b=keep[1]}
   cur.s=s;drawPick();$('po').querySelector('.cur')?.focus()});
-['ta','tb'].forEach(id=>$(id).addEventListener('input',()=>{if(!cur)return;cur[id==='ta'?'a':'b']=$(id).value;if(cur.a&&cur.b){const k=$('all').checked,l=$('lall').checked;drawPick();$('all').checked=k;$('lall').checked=l}}));
+// entrada e saída se completam: muda uma, a outra acompanha (9h24 de segunda a sábado, 12h no domingo)
+['ta','tb'].forEach(id=>$(id).addEventListener('input',()=>{if(!cur)return;const v=$(id).value;if(!v)return;
+  if(id==='ta'){cur.a=v;cur.b=hh(tmin(v)+SPAN(cur.d))}else{cur.b=v;cur.a=hh(tmin(v)-SPAN(cur.d))}
+  const l=$('lall').checked;drawPick();$('lall').checked=l;$(id).focus()}));
 $('tl').addEventListener('input',lunchHint);
-$('ok').addEventListener('click',savePick);$('cn').addEventListener('click',closeP);
+$('ok').addEventListener('click',()=>savePick(null));$('repT').addEventListener('click',()=>savePick('time'));$('repS').addEventListener('click',()=>savePick('shift'));
+$('errx').addEventListener('click',()=>{$('err').hidden=true});$('cn').addEventListener('click',closeP);
 $('sh').addEventListener('click',e=>{if(e.target===$('sh'))closeP()});
-$('undo').addEventListener('click',undo);$('tu').addEventListener('click',undo);
+$('undo').addEventListener('click',undo);
 $('me').addEventListener('click',async e=>{
   if(e.target.id==='in'){$('lge').hidden=true;openSheet('lg');$('lgm').focus()}
-  if(e.target.id==='out'){await sb.auth.signOut();undoS=[];toast('Você saiu.',false)}});
+  if(e.target.id==='out'){await sb.auth.signOut();undoS=[]}});
 $('lgc').addEventListener('click',()=>closeSheet('lg'));
 $('lg').addEventListener('click',e=>{if(e.target===$('lg'))closeSheet('lg')});
 $('lgf').addEventListener('submit',async e=>{e.preventDefault();$('lgs').disabled=true;$('lge').hidden=true;
   const {data,error}=await sb.auth.signInWithPassword({email:$('lgm').value.trim(),password:$('lgp').value});
   $('lgs').disabled=false;
   if(error){$('lge').textContent=/invalid/i.test(error.message)?'E-mail ou senha incorretos.':error.message;$('lge').hidden=false;return}
-  $('lgp').value='';closeSheet('lg');await refreshUser(data.session);toast(isMgr?'Entrou como gestor.':'Esta conta não está cadastrada como gestor.',false)});
+  $('lgp').value='';closeSheet('lg');await refreshUser(data.session);if(!isMgr)fail('Esta conta não está cadastrada como gestor.')});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(cur)closeP();closeSheet('lg')}if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!cur&&isMgr&&!/INPUT|SELECT/.test(document.activeElement?.tagName||'')){e.preventDefault();undo()}});
 $('hd1').addEventListener('change',histDay);$('hp').addEventListener('change',histPerson);$('hm').addEventListener('change',histPerson);
 $('copy').addEventListener('click',async()=>{
   const D=vis();
   const t=`ESCALA ${dm(D[0])} a ${dm(D[D.length-1])}\nSeg a Sáb: Manhã 06:00-15:24 · Tarde 14:00-23:24 · Noite 22:00-06:24 (1h de almoço)\nDomingo (12h): Dia 06:00-18:00 · Noite 18:00-06:00\n\n`+
     emps.map(e=>`${e.nome}\n`+D.map(d=>{const c=C(e.id,d),L=lunchOf(e.id,d,c);return `  ${WD[d.getDay()]} ${dm(d)}: ${!c?'—':c.s==='F'?'Folga':`${sname(c.s,d)} ${c.a}-${c.b}${L?` (almoço ${L})`:''}`}`}).join('\n')).join('\n\n');
-  try{await navigator.clipboard.writeText(t);toast('Escala copiada. Cole no WhatsApp ou e-mail.',false)}catch(e){toast('Não foi possível copiar neste navegador.',false)}
+  try{await navigator.clipboard.writeText(t);$('copy').textContent='Copiado ✓';setTimeout(()=>{$('copy').textContent='Copiar estes 7 dias'},1500)}catch(e){fail('Não foi possível copiar neste navegador.')}
 });
 
 /* ---------- início ---------- */
@@ -665,7 +734,7 @@ $('copy').addEventListener('click',async()=>{
     $('setup').innerHTML=!window.supabase?'Não foi possível carregar a biblioteca do Supabase. Verifique a internet e recarregue a página.':'<b>Falta configurar o Supabase.</b> Preencha a Project URL e a Publishable key em <code>CLOUD_CONFIG</code>, no início do script deste arquivo.';return}
   sb=window.supabase.createClient(CLOUD_CONFIG.url.replace(/\/+$/,''),CLOUD_CONFIG.key);
   try{await loadEmps()}catch(e){$('app').hidden=true;$('setup').hidden=false;
-    $('setup').textContent=(/almoco/i.test(e.message||'')?'Falta rodar o supabase-atualizacao-almoco.sql no SQL Editor do Supabase. ':'Não foi possível ler os funcionários. Confira se o supabase-setup.sql foi executado. ')+'Erro: '+(e.message||e);return}
+    $('setup').textContent=(/turno_padrao|entrada_padrao|saida_padrao|almoco/i.test(e.message||'')?'Falta rodar o supabase-atualizacao-padrao.sql no SQL Editor do Supabase. ':'Não foi possível ler os funcionários. Confira se o supabase-setup.sql foi executado. ')+'Erro: '+(e.message||e);return}
   const {data:{session}}=await sb.auth.getSession();await refreshUser(session);
   sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'||ev==='TOKEN_REFRESHED')refreshUser(s)});
   await loadDays();
