@@ -208,7 +208,7 @@ input[type=text]{font:500 16px Inter,sans-serif;min-height:44px;padding:0 10px;b
         <li><span class="chip cM">M</span><b>Manhã</b><span class="h">06:00-15:24</span></li>
         <li><span class="chip cT">T</span><b>Tarde</b><span class="h">14:00-23:24</span></li>
         <li><span class="chip cN">N</span><b>Noite</b><span class="h">22:00-06:24</span></li>
-        <li class="dom"><b>Domingo 12h</b><span>Dia 06:00-18:00 · Noite 18:00-06:00 · sem almoço</span></li>
+        <li class="dom"><b>Domingo</b><span>horário livre · sugestão Dia 06:00-18:00 e Noite 18:00-06:00 · sem almoço</span></li>
       </ul>
       <p class="note">Turnos de segunda a sábado: 9h24 com 1h de almoço (8h24 trabalhadas). A linha mais escura separa as semanas, que vão de segunda a domingo.</p>
 
@@ -256,7 +256,7 @@ input[type=text]{font:500 16px Inter,sans-serif;min-height:44px;padding:0 10px;b
         <label>Almoço<input type="time" id="na" value="12:00"></label>
         <button class="btn pri" id="nb">Adicionar</button>
       </form>
-      <p class="note">O padrão de cada pessoa (turno, entrada, saída e almoço) é usado no "Preencher próximos dias" e como horário sugerido ao editar um dia. Ao mudar a entrada, a saída se ajusta sozinha (9h24 de turno), e vice-versa.</p>
+      <p class="note">O padrão de cada pessoa (turno, entrada, saída e almoço) é usado no "Preencher próximos dias" e como horário sugerido ao editar um dia. Ao mudar a entrada, a saída se ajusta sozinha (9h24 de turno), e vice-versa. No domingo o horário é livre.</p>
       <h2>Na escala</h2>
       <ul class="team" id="ta1"></ul>
       <div id="ina" hidden>
@@ -330,7 +330,7 @@ const MIN=5,LUNCH=60;
 const DEF={wk:{M:['06:00','15:24'],T:['14:00','23:24'],N:['22:00','06:24']},sun:{M:['06:00','18:00'],N:['18:00','06:00']}};
 const isSun=d=>d.getDay()===0;
 const shifts=d=>isSun(d)?['M','N']:['M','T','N'];
-const sname=(s,d)=>s==='F'?'Folga':!s?'—':isSun(d)?{M:'Dia 12h',N:'Noite 12h',T:'Tarde'}[s]:{M:'Manhã',T:'Tarde',N:'Noite'}[s];
+const sname=(s,d)=>s==='F'?'Folga':!s?'—':isSun(d)?{M:'Dia',N:'Noite',T:'Tarde'}[s]:{M:'Manhã',T:'Tarde',N:'Noite'}[s];
 const dflt=(s,d)=>(isSun(d)?DEF.sun:DEF.wk)[s]||DEF.wk[s];
 const mk=(s,d)=>s==='F'?{s:'F'}:{s,a:dflt(s,d)[0],b:dflt(s,d)[1],l:null};
 const tmin=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
@@ -459,7 +459,7 @@ function render(fl){
   $('empty').innerHTML='<p><b>A escala ainda não foi publicada.</b></p><p>Volte mais tarde ou fale com o gestor.</p>';
   $('gw').hidden=!any&&!isMgr&&!loading;$('sch').hidden=$('gw').hidden;
   const shown=ver?emps.filter(e=>String(e.id)===ver):emps;
-  $('hd').innerHTML='<th class="nm" scope="col">Funcionário</th>'+V.map(d=>`<th scope="col" class="${iso(d)===T?'hoje':''}${d.getDay()===1?' ws':''}">${WD[d.getDay()]}${isSun(d)?' 12h':''}<small>${dm(d)}${iso(d)===T?' · hoje':''}</small></th>`).join('');
+  $('hd').innerHTML='<th class="nm" scope="col">Funcionário</th>'+V.map(d=>`<th scope="col" class="${iso(d)===T?'hoje':''}${d.getDay()===1?' ws':''}">${WD[d.getDay()]}<small>${dm(d)}${iso(d)===T?' · hoje':''}</small></th>`).join('');
   const R=isMgr?rests():[],rk=new Set(R.map(x=>x.i+'-'+iso(x.d)));
   $('bd').innerHTML=loading?`<tr><td colspan="${V.length+1}" style="padding:24px;color:var(--mute);text-align:left">Carregando…</td></tr>`:shown.map(e=>{const i=emps.indexOf(e),tag=isMgr?'button':'div';
     return `<tr><th class="nm" scope="row"><span class="who">${esc(e.nome)}<small>${e.almoco?'Almoço '+e.almoco:'Sem almoço padrão'}</small></span></th>`+
@@ -698,9 +698,10 @@ $('hoje').addEventListener('click',()=>{off=0;render()});
 $('po').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b||!cur)return;const s=b.dataset.s;
   if(s!==cur.s&&s!=='F'){const c=C(emps[cur.i].id,cur.d),keep=cur.orig===s&&isW(c)?[c.a,c.b]:pdef(emps[cur.i],s,cur.d);cur.a=keep[0];cur.b=keep[1]}
   cur.s=s;drawPick();$('po').querySelector('.cur')?.focus()});
-// entrada e saída se completam: muda uma, a outra acompanha (9h24 de segunda a sábado, 12h no domingo)
+// entrada e saída se completam de segunda a sábado (9h24); no domingo o horário é livre
 ['ta','tb'].forEach(id=>$(id).addEventListener('input',()=>{if(!cur)return;const v=$(id).value;if(!v)return;
-  if(id==='ta'){cur.a=v;cur.b=hh(tmin(v)+SPAN(cur.d))}else{cur.b=v;cur.a=hh(tmin(v)-SPAN(cur.d))}
+  if(isSun(cur.d)){if(id==='ta')cur.a=v;else cur.b=v}
+  else if(id==='ta'){cur.a=v;cur.b=hh(tmin(v)+SPAN(cur.d))}else{cur.b=v;cur.a=hh(tmin(v)-SPAN(cur.d))}
   const l=$('lall').checked;drawPick();$('lall').checked=l;$(id).focus()}));
 $('tl').addEventListener('input',lunchHint);
 $('ok').addEventListener('click',()=>savePick(null));$('repT').addEventListener('click',()=>savePick('time'));$('repS').addEventListener('click',()=>savePick('shift'));
@@ -721,7 +722,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(cur)closeP();clo
 $('hd1').addEventListener('change',histDay);$('hp').addEventListener('change',histPerson);$('hm').addEventListener('change',histPerson);
 $('copy').addEventListener('click',async()=>{
   const D=vis();
-  const t=`ESCALA ${dm(D[0])} a ${dm(D[D.length-1])}\nSeg a Sáb: Manhã 06:00-15:24 · Tarde 14:00-23:24 · Noite 22:00-06:24 (1h de almoço)\nDomingo (12h): Dia 06:00-18:00 · Noite 18:00-06:00\n\n`+
+  const t=`ESCALA ${dm(D[0])} a ${dm(D[D.length-1])}\nSeg a Sáb: Manhã 06:00-15:24 · Tarde 14:00-23:24 · Noite 22:00-06:24 (1h de almoço)\nDomingo: horário livre (sem almoço)\n\n`+
     emps.map(e=>`${e.nome}\n`+D.map(d=>{const c=C(e.id,d),L=lunchOf(e.id,d,c);return `  ${WD[d.getDay()]} ${dm(d)}: ${!c?'—':c.s==='F'?'Folga':`${sname(c.s,d)} ${c.a}-${c.b}${L?` (almoço ${L})`:''}`}`}).join('\n')).join('\n\n');
   try{await navigator.clipboard.writeText(t);$('copy').textContent='Copiado ✓';setTimeout(()=>{$('copy').textContent='Copiar estes 7 dias'},1500)}catch(e){fail('Não foi possível copiar neste navegador.')}
 });
