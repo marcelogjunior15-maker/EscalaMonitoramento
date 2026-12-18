@@ -199,7 +199,7 @@ input[type=text]{font:500 16px Inter,sans-serif;min-height:44px;padding:0 10px;b
       <div class="fillbar" id="fill" hidden><span id="fillt"></span><button class="btn pri sm" id="fillb">Preencher próximos dias</button></div>
       <ul class="mine" id="mine" hidden></ul>
       <div class="empty" id="empty" hidden></div>
-      <p class="scrollhint" id="sch">Cada tela mostra uma semana, de segunda a domingo. Use as setas para ver as próximas semanas, até 30 dias à frente.</p>
+      <p class="scrollhint" id="sch">Cada tela mostra uma semana, de segunda a domingo. Use as setas para voltar às semanas passadas ou ver as próximas, até 30 dias à frente.</p>
       <div class="wrap" id="gw"><table class="grid" aria-label="Escala dos próximos 30 dias">
         <thead><tr id="hd"></tr></thead>
         <tbody id="bd"></tbody>
@@ -256,7 +256,7 @@ input[type=text]{font:500 16px Inter,sans-serif;min-height:44px;padding:0 10px;b
         <label>Almoço<input type="time" id="na" value="12:00"></label>
         <button class="btn pri" id="nb">Adicionar</button>
       </form>
-      <p class="note">O padrão de cada pessoa (turno, entrada, saída e almoço) é usado no "Preencher próximos dias" e como horário sugerido ao editar um dia. Ao mudar a entrada, a saída se ajusta sozinha (9h24 de turno), e vice-versa. No domingo o horário é livre.</p>
+      <p class="note">O padrão de cada pessoa (turno, entrada, saída e almoço) é usado no "Preencher próximos dias" e como horário sugerido ao editar um dia. Entrada e saída são livres: preencha cada uma separadamente.</p>
       <h2>Na escala</h2>
       <ul class="team" id="ta1"></ul>
       <div id="ina" hidden>
@@ -343,7 +343,6 @@ const same=(x,y)=>(!x&&!y)||(x&&y&&x.s===y.s&&(x.s==='F'||(x.a===y.a&&x.b===y.b&
 const PLAN={Marcelo:['M',[2,3],'M'],Jennifer:['M',[0,6]],Marcos:['M',[5,6]],Rayssa:['M',[1,6]],Gabriela:['M',[4,6]],Monique:['M',[3,6]],
   Maria:['T',[0,6]],Jonathan:['T',[5,6]],Jefferson:['N',[1,2],'N']};
 const planOf=n=>PLAN[n]||['M',[5,6]];
-const SPAN=d=>isSun(d)?720:564;   // duração padrão do turno: 9h24 de segunda a sábado, 12h no domingo
 const SHIFT_DEF={M:['06:00','15:24'],T:['14:00','23:24'],N:['22:00','06:24']};
 // horário padrão da pessoa para um turno (no domingo vale o plantão de 12h)
 const pdef=(e,s,d)=>{if(!isSun(d)&&e&&s===e.tp&&e.ea&&e.eb)return [e.ea,e.eb];return dflt(s,d)};
@@ -355,8 +354,18 @@ const C=(id,d)=>cells.get(key(id,d))||null;
 // semanas de segunda a domingo: da semana atual (nunca antes de FIRST) até a semana que contém hoje + 30 dias
 const base=()=>{const m=monday(T0),f=pd(FIRST);return m<f?f:m};
 const days=()=>{const out=[],b=add(monday(add(T0,AHEAD)),6);for(let d=base();d<=b;d=add(d,1))out.push(d);return out};
-let off=0;   // início da semana mostrada, em dias a partir de hoje (0, 7, 14, 21, 28)
-const vis=()=>days().slice(off,off+7);
+let off=0;   // início da semana mostrada, em dias a partir da semana atual (… -14, -7, 0, 7, 14 …); negativo = semanas passadas
+const vis=()=>Array.from({length:7},(_,k)=>add(base(),off+k));
+const minOff=()=>-Math.round((base()-pd(FIRST))/864e5);   // não volta antes da primeira semana da escala
+const loaded=new Set();   // semanas passadas já buscadas no banco
+async function loadWeek(off0){ // busca uma semana passada (com o domingo anterior, para os avisos de descanso)
+  const a=add(base(),off0-1),b=add(base(),off0+7);
+  try{const rows=await loadRange(a,b);
+    for(let d=a;d<=b;d=add(d,1))all.forEach(e=>cells.delete(key(e.id,d)));
+    rows.forEach(r=>cells.set(key(r.funcionario_id,r.dia),fromDb(r)));loaded.add(off0)}
+  catch(e){fail('Não foi possível carregar a semana: '+(e.message||e))}
+}
+async function goTo(o){off=o;if(off<0&&!loaded.has(off)){loading=true;render();await loadWeek(off);loading=false}render()}
 const END=()=>{const D=days();return D[D.length-1]};
 const weekOf=d=>{const m=monday(d);return Array.from({length:7},(_,k)=>add(m,k))};
 const isW=c=>c&&c.s!=='F';
@@ -394,13 +403,14 @@ async function loadRange(a,b){
   if(error)throw error;return data||[];
 }
 async function loadDays(silent){
-  T0=today();
+  T0=today();loaded.clear();
   if(!silent){loading=true;render()}
   try{
     const a=add(base(),-14),b=add(END(),7),rows=await loadRange(a,b);
     for(let d=a;d<=b;d=add(d,1))all.forEach(e=>cells.delete(key(e.id,d)));
     rows.forEach(r=>cells.set(key(r.funcionario_id,r.dia),fromDb(r)));
   }catch(e){fail('Não foi possível carregar a escala: '+(e.message||e))}
+  if(off<0)await loadWeek(off);
   loading=false;render();
 }
 async function persist(list){
@@ -446,8 +456,8 @@ function cellHtml(e,i,d,c,cls,tag){
 function render(fl){
   if(off>=days().length)off=0;
   const D=days(),V=vis(),T=iso(T0),last=V[V.length-1],pages=D.length/7;
-  $('wlab').innerHTML=`${dm(V[0])} a ${dm(last)}<small>semana ${off/7+1} de ${pages}</small>`;
-  $('prev').disabled=off===0;$('next').disabled=off+7>=D.length;$('hoje').disabled=off===0;
+  $('wlab').innerHTML=`${dm(V[0])} a ${dm(last)}<small>${off<0?(off===-7?'semana passada':`há ${-off/7} semanas`)+' · histórico':off===0?'semana atual':`semana ${off/7+1} de ${pages}`}</small>`;
+  $('prev').disabled=off<=minOff();$('next').disabled=off+7>=D.length;$('hoje').disabled=off===0;
   $('mgr').hidden=!isMgr;$('alt').hidden=!isMgr;$('tabE').hidden=!isMgr;if(!isMgr&&tab==='E')setTab('W');
   $('me').innerHTML=user?`<span>${esc(user.email)}${isMgr?' · gestor':''}</span><button class="btn sm" id="out">Sair</button>`:`<button class="btn sm" id="in">Entrar como gestor</button>`;
   $('lead').textContent=isMgr?'Toque num dia para trocar o turno, o horário ou o almoço. As mudanças ficam salvas na hora e aparecem para todos.':'Veja em que turno, horário e almoço cada pessoa trabalha. Só o gestor pode alterar a escala.';
@@ -631,12 +641,8 @@ async function saveEmp(id,patch){
   if(error){fail(dupMsg(error.message));return false}
   await loadEmps();renderTeam();render();return true;
 }
-// entrada e saída se completam (9h24); ao trocar o turno, sugere o horário padrão do turno
+// entrada e saída são livres; ao trocar o turno, só sugere o horário padrão do turno
 function linkTimes(root,sel){
-  root.addEventListener('input',e=>{const t=e.target,box=t.closest(sel);if(!box)return;
-    const ea=box.querySelector('[data-f="ea"],#ne'),eb=box.querySelector('[data-f="eb"],#ns'),tp=box.querySelector('[data-f="tp"],#nt');
-    if(t===ea&&t.value)eb.value=hh(tmin(t.value)+564);
-    if(t===eb&&t.value)ea.value=hh(tmin(t.value)-564)});
   root.addEventListener('change',e=>{const t=e.target,box=t.closest(sel);if(!box)return;
     const tp=box.querySelector('[data-f="tp"],#nt');if(t!==tp)return;
     box.querySelector('[data-f="ea"],#ne').value=SHIFT_DEF[t.value][0];box.querySelector('[data-f="eb"],#ns').value=SHIFT_DEF[t.value][1]});
@@ -692,16 +698,15 @@ $('tabW').addEventListener('click',()=>setTab('W'));$('tabH').addEventListener('
 $('ver').addEventListener('change',()=>{ver=$('ver').value;try{localStorage.setItem('escala.ver',ver)}catch(e){}if(ver)$('hp').value=ver;render()});
 $('bd').addEventListener('click',e=>{const b=e.target.closest('button.cell');if(b&&isMgr)openP(+b.dataset.i,b.dataset.d)});
 $('fillb').addEventListener('click',()=>{if(isMgr)fill()});
-$('prev').addEventListener('click',()=>{if(off>0){off-=7;render()}});
-$('next').addEventListener('click',()=>{if(off+7<days().length){off+=7;render()}});
-$('hoje').addEventListener('click',()=>{off=0;render()});
+$('prev').addEventListener('click',()=>{if(off>minOff())goTo(off-7)});
+$('next').addEventListener('click',()=>{if(off+7<days().length)goTo(off+7)});
+$('hoje').addEventListener('click',()=>goTo(0));
 $('po').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b||!cur)return;const s=b.dataset.s;
   if(s!==cur.s&&s!=='F'){const c=C(emps[cur.i].id,cur.d),keep=cur.orig===s&&isW(c)?[c.a,c.b]:pdef(emps[cur.i],s,cur.d);cur.a=keep[0];cur.b=keep[1]}
   cur.s=s;drawPick();$('po').querySelector('.cur')?.focus()});
-// entrada e saída se completam de segunda a sábado (9h24); no domingo o horário é livre
+// entrada e saída são livres: uma não altera a outra
 ['ta','tb'].forEach(id=>$(id).addEventListener('input',()=>{if(!cur)return;const v=$(id).value;if(!v)return;
-  if(isSun(cur.d)){if(id==='ta')cur.a=v;else cur.b=v}
-  else if(id==='ta'){cur.a=v;cur.b=hh(tmin(v)+SPAN(cur.d))}else{cur.b=v;cur.a=hh(tmin(v)-SPAN(cur.d))}
+  if(id==='ta')cur.a=v;else cur.b=v;
   const l=$('lall').checked;drawPick();$('lall').checked=l;$(id).focus()}));
 $('tl').addEventListener('input',lunchHint);
 $('ok').addEventListener('click',()=>savePick(null));$('repT').addEventListener('click',()=>savePick('time'));$('repS').addEventListener('click',()=>savePick('shift'));
