@@ -537,12 +537,12 @@ function lunchHint(){
   if(rel===null){$('tlh').className='hint bad';$('tlh').textContent=`Atenção: o almoço (${L}-${hh(tmin(L)+LUNCH)}) está fora do plantão ${a}-${b}. Dá para salvar assim mesmo.`}
   else{$('tlh').className='hint';$('tlh').textContent=`Almoço ${L}-${hh(tmin(L)+LUNCH)} · ${dh(dur({a,b})-LUNCH)} trabalhadas.`}
 }
-function drawPick(){
+function drawPick(typing){
   const {i,s,a,b,d}=cur,e=emps[i];
   $('po').innerHTML=[...shifts(d),'F'].map(x=>`<button class="opt c${x}${s===x?' cur':''}" data-s="${x}">${sname(x,d)}${x!=='F'?`<small>${pdef(e,x,d)[0]}-${pdef(e,x,d)[1]}</small>`:''}</button>`).join('');
   $('tms').hidden=s==='F';
   $('lw').hidden=s==='F'||isSun(d);$('lallw').hidden=s==='F'||isSun(d);
-  if(s!=='F'){$('ta').value=a;$('tb').value=b;$('du').textContent=`Plantão de ${dh(dur({a,b}))}`+(isSun(d)?' · domingo sem almoço':'')+(isCus({s,a,b},d,e)?' · diferente do padrão de '+e.nome:'');
+  if(s!=='F'){if(!typing){$('ta').value=a;$('tb').value=b}$('du').textContent=`Plantão de ${dh(dur({a,b}))}`+(isSun(d)?' · domingo sem almoço':'')+(isCus({s,a,b},d,e)?' · diferente do padrão de '+e.nome:'');
     $('lallt').textContent=`Definir esse horário de almoço para ${e.nome}`}
   // botões de replicar na semana
   const wk=weekOf(d),nT=s!=='F'?repTargets(e,d,s,'time').length:0,nS=s!=='F'?repTargets(e,d,s,'shift').length:0;
@@ -707,7 +707,7 @@ $('po').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b||!cu
 // entrada e saída são livres: uma não altera a outra
 ['ta','tb'].forEach(id=>$(id).addEventListener('input',()=>{if(!cur)return;const v=$(id).value;if(!v)return;
   if(id==='ta')cur.a=v;else cur.b=v;
-  const l=$('lall').checked;drawPick();$('lall').checked=l;$(id).focus()}));
+  drawPick(true)}));
 $('tl').addEventListener('input',lunchHint);
 $('ok').addEventListener('click',()=>savePick(null));$('repT').addEventListener('click',()=>savePick('time'));$('repS').addEventListener('click',()=>savePick('shift'));
 $('errx').addEventListener('click',()=>{$('err').hidden=true});$('cn').addEventListener('click',closeP);
